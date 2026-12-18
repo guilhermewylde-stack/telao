@@ -148,7 +148,7 @@
       <div class="logo">Tel<span>ão</span></div>
       <div class="roomName" id="roomLabel"></div>
       <div class="roomCode" id="roomCode"></div>
-      <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">Conectando…</span></div>
+      <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">Conectando…</span><span id="verTxt" style="margin-left:auto"></span></div>
       <button class="invite" id="inviteBtn">🔗 Copiar link de convite</button>
     </div>
     <div class="secTitle">Na sala — <span id="count">1</span></div>
@@ -249,6 +249,7 @@
 /* =========================================================
    CONFIGURAÇÃO — mude à vontade
    ========================================================= */
+const APP_VERSION = 5;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v1-',            // prefixo das salas no servidor de conexão
@@ -297,6 +298,8 @@ const S = {
   watching: new Map(),        // streamerId -> {call, tile}
   known: new Map(),           // id -> nome (todos que o porteiro conhece)
   pending: new Map(),         // id -> horário da última tentativa de conexão
+  tries: new Map(),           // id -> quantas tentativas sem sucesso
+  oldWarned: false,
   title: { text: '', ts: 0 }, // nome de exibição da sala
   qual: { res: '720', fps: 60, kbps: 0 },  // kbps 0 = automático
   micId: '', sounds: true, vol: new Map(),
@@ -478,6 +481,10 @@ function register(){
   c.on('open', () => { opened = true; clearTimeout(to); setStatus(true); });
   c.on('data', d => {
     if (!d || d.t !== 'peers') return;
+    if (!Array.isArray(d.peers) && !S.oldWarned) {
+      S.oldWarned = true;
+      sys('Quem abriu esta sala está com uma versão antiga do Telão. Todos devem dar Ctrl+F5 e, se continuar, saiam todos e entrem numa sala nova.');
+    }
     const list = Array.isArray(d.peers) ? d.peers : (d.ids || []).map(id => ({ id, name: '' }));
     S.known = new Map(list.filter(p => p.id !== S.myId).map(p => [p.id, p.name || 'Jogador']));
     for (const p of list) if (p.id !== S.myId && !S.conns.has(p.id)) connectTo(p.id);
@@ -508,6 +515,7 @@ function connectTo(id){
   const last = S.pending.get(id);
   if (last && Date.now() - last < 12000) return;   // tentativa recente ainda em andamento
   S.pending.set(id, Date.now());
+  S.tries.set(id, (S.tries.get(id) || 0) + 1);
   const c = S.peer.connect(id, { reliable: true });
   c._mine = true;
   wireConn(c);
@@ -529,7 +537,7 @@ function wireConn(c){
       S.conns.set(c.peer, c);
     }
     S.lastSeen.set(c.peer, Date.now());
-    S.pending.delete(c.peer);
+    S.pending.delete(c.peer); S.tries.delete(c.peer);
     c.send(helloMsg());
   });
   c.on('data', d => onData(c.peer, d));
@@ -538,7 +546,7 @@ function wireConn(c){
 }
 
 const stateFields = () => ({ voice: S.inVoice, live: !!S.screen, muted: S.muted || S.deaf, q: S.screen && S.screenQ ? S.screenQ.label : '' });
-const helloMsg = () => ({ t: 'hello', name: S.name, title: S.title, ...stateFields() });
+const helloMsg = () => ({ t: 'hello', v: APP_VERSION, name: S.name, title: S.title, ...stateFields() });
 
 function broadcast(msg){
   for (const c of S.conns.values()) if (c.open) { try { c.send(msg); } catch {} }
@@ -559,7 +567,8 @@ function onData(id, d){
       const isNew = !m;
       if (m && m.name !== clean(d.name)) sys(`${m.name} agora se chama ${clean(d.name)}`);
       adoptTitle(d.title);
-      S.members.set(id, { name: clean(d.name), voice: !!d.voice, live: !!d.live, muted: !!d.muted, q: d.q || '' });
+      S.members.set(id, { name: clean(d.name), v: +d.v || 0, voice: !!d.voice, live: !!d.live, muted: !!d.muted, q: d.q || '' });
+      if ((+d.v || 0) < APP_VERSION) sys(`${clean(d.name)} está com uma versão antiga do Telão. Peça para dar Ctrl+F5.`);
       if (isNew) { sys(`${clean(d.name)} entrou na sala`); beep('join'); }
       render(); break;
     }
@@ -957,6 +966,7 @@ function render(){
   const arr = [...S.members.entries()].sort((a, b) =>
     (a[0] === S.myId ? -1 : b[0] === S.myId ? 1 : a[1].name.localeCompare(b[1].name)));
   $('#count').textContent = arr.length;
+  $('#verTxt').textContent = 'v' + APP_VERSION;
   $('#members').innerHTML = arr.map(([id, m]) => {
     const me = id === S.myId;
     const icons = [
@@ -965,12 +975,12 @@ function render(){
     ].join('');
     return `<div class="member" data-id="${esc(id)}">
       <div class="avatar" style="background:${colorFor(m.name)}">${esc(m.name.charAt(0).toUpperCase())}</div>
-      <div class="mname">${esc(m.name)}${me ? ' <span class="you">(você)</span>' : ''}</div>
+      <div class="mname">${esc(m.name)}${me ? ' <span class="you">(você)</span>' : ''}${!me && (m.v || 0) < APP_VERSION ? ' <span class="you" title="Versão antiga: peça Ctrl+F5">⚠️ versão antiga</span>' : ''}</div>
       <div class="micons">${icons}</div></div>`;
   }).join('') + [...S.known.entries()].filter(([id]) => !S.members.has(id)).map(([id, name]) => `
     <div class="member" style="opacity:.55" title="Está na sala, mas a conexão direta com você não fechou. O app tenta de novo sozinho; se persistir, configure o TURN.">
       <div class="avatar" style="background:${colorFor(name)}">${esc(name.charAt(0).toUpperCase())}</div>
-      <div class="mname">${esc(name)}</div><div class="micons">⚠️ conectando</div></div>`).join('');
+      <div class="mname">${esc(name)}</div><div class="micons">${(S.tries.get(id) || 0) >= 3 ? '⚠️ rede bloqueando' : '⏳ conectando'}</div></div>`).join('');
 
   // botões
   const vb = $('#voiceBtn');
