@@ -449,13 +449,18 @@ function claimOrRegister(){
 
 function setupDir(dp){
   dp.on('connection', c => {
-    const peersFor = id => [...S.dirConns.entries()].filter(([x]) => x !== id)
-      .map(([x, cc]) => ({ id: x, name: clean(cc.metadata && cc.metadata.name) }));
+    // só lista quem deu sinal de vida nos últimos 30 s (evita "fantasmas" de quem já saiu)
+    const peersFor = id => [...S.dirConns.entries()].filter(([x, cc]) => x !== id && Date.now() - (cc._seen || 0) < 30000)
+      .map(([x, cc]) => ({ id: x, name: clean((cc._name) || (cc.metadata && cc.metadata.name)) }));
     c.on('open', () => {
+      c._seen = Date.now();
       S.dirConns.set(c.peer, c);
       c.send({ t: 'peers', peers: peersFor(c.peer) });
     });
-    c.on('data', d => { if (d && d.t === 'list') c.send({ t: 'peers', peers: peersFor(c.peer) }); });
+    c.on('data', d => {
+      c._seen = Date.now();
+      if (d && d.t === 'list') { if (d.name) c._name = d.name; c.send({ t: 'peers', peers: peersFor(c.peer) }); }
+    });
     c.on('close', () => { if (S.dirConns.get(c.peer) === c) S.dirConns.delete(c.peer); });
     c.on('error', () => {});
   });
@@ -494,7 +499,9 @@ function setStatus(ok, txt){
 /* ---------- Conexões de dados entre membros ---------- */
 // A cada 10 s pergunta ao porteiro quem está na sala e tenta de novo quem ficou sem conexão
 function healMesh(){
-  if (S.regConn && S.regConn.open) { try { S.regConn.send({ t: 'list' }); } catch {} }
+  if (S.regConn && S.regConn.open) { try { S.regConn.send({ t: 'list', name: S.name }); } catch {} }
+  // limpa da lista do porteiro quem sumiu há mais de 40 s
+  for (const [id, cc] of S.dirConns) if (Date.now() - (cc._seen || 0) > 40000) { S.dirConns.delete(id); try { cc.close(); } catch {} }
 }
 
 function connectTo(id){
