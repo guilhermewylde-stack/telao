@@ -118,6 +118,11 @@
   .toolbar .spacer{flex:1}
   .toolbar label.inline{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:13px}
   .toolbar input[type=range]{width:110px;padding:0}
+  #gameAsk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 14px 0;padding:10px 12px;background:var(--panel);border:1px solid var(--acc);border-radius:12px}
+  #gameAsk .ask{font-weight:600;margin-right:4px}
+  #gameAsk input{width:170px}
+  .chip{padding:5px 10px;border-radius:999px;background:var(--panel2);font-size:13px}
+  .chip.sel{background:var(--acc);color:var(--accTxt)}
   #liveStrip{display:flex;gap:10px;padding:10px 14px;flex-wrap:wrap}
   .liveCard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px}
   #stage{flex:1;overflow:auto;padding:10px 14px 14px;min-height:0}
@@ -163,6 +168,8 @@
   .picker{display:flex;flex-wrap:wrap;gap:4px}
   .picker button{padding:4px;width:36px;height:36px;font-size:18px;background:var(--panel)}
   .picker button.sel{outline:2px solid var(--acc)}
+  .packPicker{max-height:156px;overflow:auto;padding:2px}
+  .packPicker button{width:44px;height:44px;padding:0;border-radius:50%;background-size:cover;background-position:center;background-color:var(--panel2)}
   .avRow{display:flex;align-items:center;gap:12px}
   .avRow .avatar{width:64px;height:64px;font-size:30px}
   .volRow{display:flex;align-items:center;gap:8px;margin:6px 0}
@@ -250,6 +257,13 @@
       <button id="settingsBtn" title="Configurações">⚙️</button>
       <button id="helpBtn" title="Dicas">❔</button>
     </div>
+    <div id="gameAsk" class="hidden">
+      <span class="ask">🎮 O que você está jogando?</span>
+      <span id="gameChips"></span>
+      <input id="gameAskInput" list="gameList" maxlength="40" placeholder="Outro jogo…">
+      <button class="pri" id="gameAskOk">OK</button>
+      <button id="gameAskClose" title="Fechar">✕</button>
+    </div>
     <div id="liveStrip"></div>
     <div id="stage">
       <div id="tiles"></div>
@@ -282,7 +296,10 @@
             <input type="file" id="avFile" accept="image/*" class="hidden">
           </div>
         </div>
-        <label>Ou escolha um emoji e uma cor</label>
+        <label>Avatares prontos</label>
+        <div class="row" style="margin-bottom:6px"><select id="packSel"></select></div>
+        <div class="picker packPicker" id="packPicker"></div>
+        <label>Ou um emoji e uma cor</label>
         <div class="picker" id="emojiPicker"></div>
         <div class="row" style="margin-top:6px;align-items:center"><input type="color" id="avColor"><span class="tip" style="margin:0">Cor do fundo do avatar</span></div>
         <label for="setName">Apelido</label>
@@ -290,7 +307,7 @@
         <label for="setGame">Jogando agora</label>
         <div class="row"><input id="setGame" maxlength="40" list="gameList" placeholder="Ex.: World of Warcraft"><button id="saveGame">Salvar</button><button id="clearGame" title="Limpar">✕</button></div>
         <datalist id="gameList"></datalist>
-        <div class="tip">Ao transmitir uma <b>janela</b> de jogo, o Telão tenta reconhecer o jogo sozinho.</div>
+        <div class="tip">Ao começar a transmitir, o Telão pergunta o jogo (com os últimos que você jogou a um clique). Também dá para trocar clicando no jogo, embaixo do seu nome.</div>
 
         <h4>Servidor</h4>
         <label for="setSrvName">Nome do servidor</label>
@@ -356,7 +373,8 @@
       <li><b>Servidores e canais:</b> o servidor fica salvo; ao abrir o Telão você cai direto no último canal. Clique em outro canal para mudar (a voz acompanha). Passe o mouse no canal para renomear ou excluir.</li>
       <li><b>Áudio do jogo:</b> ao transmitir, escolha <i>Tela inteira</i> e marque “Compartilhar áudio do sistema”. Transmitindo só uma <i>Janela</i>, o Chrome não envia o som.</li>
       <li><b>🔄 Trocar fonte</b> muda a tela/janela transmitida sem derrubar quem está assistindo.</li>
-      <li><b>Jogo reconhecido:</b> transmitindo a janela do jogo, o nome aparece sozinho. Também dá para escrever em ⚙️ › “Jogando agora”.</li>
+      <li><b>Jogo:</b> ao transmitir, o Telão pergunta o que você está jogando (os últimos ficam a um clique). Para trocar, clique no jogo embaixo do seu nome.</li>
+      <li><b>Avatares:</b> ⚙️ › Perfil tem 120 avatares prontos (RPG, pixel, robôs e outros), além de foto e emoji. Créditos e licenças em CREDITOS.md no repositório.</li>
       <li><b>Use fone de ouvido</b> para não dar eco.</li>
       <li><b>Qualidade x internet:</b> cada pessoa assistindo recebe uma cópia direto de você. Se travar, baixe a qualidade.</li>
       <li>Dois cliques no vídeo: tela cheia. ⧉: janela flutuante. 📌 ou arrastar pelo nome: organizar os vídeos.</li>
@@ -372,7 +390,7 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 7;   // aumente a cada atualização publicada
+const APP_VERSION = 8;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
@@ -392,6 +410,9 @@ const CONFIG = {
   KBPS: [1500, 2500, 4000, 6000, 8000, 10000, 15000],
   DEFAULT_CHANNELS: [ { id: 'geral', name: 'Geral' }, { id: 'jogatina', name: 'Jogatina' }, { id: 'afk', name: 'AFK' } ],
 };
+const AVATAR_PACKS = [{"id": "rpg", "name": "RPG e fantasia", "items": ["dragon-head", "crossed-swords", "wizard-staff", "orc-head", "skull-crossed-bones", "crown", "potion-ball", "spartan-helmet", "wolf-head", "fox-head", "griffin-symbol", "evil-minion", "pirate-skull", "ninja-head", "elf-ear", "witch-flight", "battle-axe", "bow-arrow", "shield", "magic-swirl", "fire-dash", "ice-bolt", "cyborg-face", "alien-skull", "robot-golem", "cowled", "hooded-assassin", "vampire-dracula", "unicorn", "troll"]}, {"id": "pixel", "name": "Pixel retrô", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "aventura", "name": "Aventureiros", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "robos", "name": "Robôs", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "monstros", "name": "Monstrinhos", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "orelhas", "name": "Cartoon", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}];
+const PACK_SET = new Set(AVATAR_PACKS.flatMap(p => p.items.map(i => p.id + '/' + i)));
+const POPULAR_GAMES = ['World of Warcraft','League of Legends','Counter-Strike 2','Valorant','Dota 2','Minecraft','Fortnite','GTA'];
 const EMOJIS = ['😎','🐺','🦊','🐉','👾','🤖','💀','🐱','🐼','🦁','🐸','🐧','🦉','🐙','🔥','⚡','🌙','⭐','🍕','🎧','🎮','🏆','🛡️','🧙'];
 const SERVER_ICONS = ['🎮','🕹️','⚔️','🛡️','🐉','🔥','🍻','🏆','👾','🌙','🚀','🎧','🧙','🏰','⚡','🎲'];
 const GAMES = [
@@ -509,10 +530,12 @@ function sanitizeAvatar(a){
   if (!a || typeof a !== 'object') return null;
   if (a.t === 'photo' && validPhoto(a.v)) return { t: 'photo', v: a.v };
   if (a.t === 'emoji' && typeof a.v === 'string' && a.v.length <= 8) return { t: 'emoji', v: a.v, c: safeColor(a.c) };
+  if (a.t === 'pack' && PACK_SET.has(a.v)) return { t: 'pack', v: a.v };
   return null;
 }
 function avatarHtml(av, name, extraStyle = ''){
   if (av && av.t === 'photo') return `<div class="avatar" style="background-image:url('${av.v}');${extraStyle}"></div>`;
+  if (av && av.t === 'pack') return `<div class="avatar" style="background-image:url('avatars/${av.v}.svg');background-color:var(--panel2);${extraStyle}"></div>`;
   if (av && av.t === 'emoji') return `<div class="avatar" style="background:${av.c || colorFor(name)};${extraStyle}">${esc(av.v)}</div>`;
   return `<div class="avatar" style="background:${colorFor(name)};${extraStyle}">${esc(String(name || '?').charAt(0).toUpperCase())}</div>`;
 }
@@ -539,6 +562,21 @@ function gameLine(name){
   return `<span class="game" title="Jogando ${esc(name)}">${g ? g.e : '🎮'} ${esc(name)}</span>`;
 }
 function gameShort(name){ if (!name) return ''; const g = findGame(name); return (g ? g.e : '🎮') + ' ' + name; }
+function recentGames(){ return (loadJson('telao-recent-games', []) || []).filter(x => typeof x === 'string').slice(0, 6); }
+function openGameAsk(){
+  const rec = recentGames();
+  const list = [...new Set([...(S.game.name ? [S.game.name] : []), ...rec, ...POPULAR_GAMES])].slice(0, 10);
+  $('#gameChips').innerHTML = list.map(n => `<button class="chip ${n === S.game.name ? 'sel' : ''}" data-game="${esc(n)}">${esc(gameShort(n))}</button>`).join('') +
+    (S.game.name ? '<button class="chip" data-game="">✕ Não estou jogando</button>' : '');
+  $('#gameAskInput').value = '';
+  $('#gameAsk').classList.remove('hidden');
+}
+function chooseGame(name){
+  setGame(name, false);
+  if (name) store('telao-recent-games', JSON.stringify([name, ...recentGames().filter(x => x !== name)].slice(0, 6)));
+  $('#gameAsk').classList.add('hidden');
+  render();
+}
 function setGame(name, auto){
   name = String(name || '').trim().slice(0, 40);
   const g = findGame(name); if (g && auto) name = g.n;
@@ -766,7 +804,7 @@ function setupDir(dp){
       c._seen = Date.now();
       if (!d || d.t !== 'list') return;
       S.dirConns.set(c.peer, c);
-      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40) };
+      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av) };
       const cf = sanitizeServer(d.cfg);
       if (cf && cf.code === S.server.code && (!S.dirCfg || cf.ts > S.dirCfg.ts)) S.dirCfg = cf;
       replyPeers(c);
@@ -804,7 +842,7 @@ function register(){
 
 function healMesh(){
   if (S.regConn && S.regConn.open) {
-    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, cfg: S.server }); } catch {}
+    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, av: lightAvatar(), cfg: S.server }); } catch {}
   }
   for (const [id, cc] of S.dirConns) if (Date.now() - (cc._seen || 0) > 40000) { S.dirConns.delete(id); try { cc.close(); } catch {} }
 }
@@ -813,7 +851,7 @@ function onPeers(d){
   if (!Array.isArray(d.peers)) return;
   if (d.cfg) adoptCfg(d.cfg);
   S.known = new Map(d.peers.filter(p => p && p.id && p.id !== S.myId)
-    .map(p => [p.id, { name: clean(p.name), ch: slug(p.ch), live: !!p.live, game: String(p.game || '').slice(0, 40) }]));
+    .map(p => [p.id, { name: clean(p.name), ch: slug(p.ch), live: !!p.live, game: String(p.game || '').slice(0, 40), av: sanitizeAvatar(p.av) }]));
   for (const [id, p] of S.known) if (p.ch === S.ch && !S.conns.has(id)) connectTo(id);
   render();
 }
@@ -933,6 +971,7 @@ function wireConn(c){
 
 const stateFields = () => ({ voice: S.inVoice, live: !!S.screen, muted: S.muted || S.deaf, q: S.screen && S.screenQ ? S.screenQ.label : '', game: S.game.name });
 const helloMsg = () => ({ t: 'hello', v: APP_VERSION, name: S.name, ch: S.ch, avatar: S.avatar, ...stateFields() });
+const lightAvatar = () => (S.avatar && S.avatar.t !== 'photo') ? S.avatar : null;
 const meMember = () => ({ name: S.name, avatar: S.avatar, v: APP_VERSION, ...stateFields() });
 
 function broadcast(msg){
@@ -1114,6 +1153,7 @@ async function startShare(){
   S.screen = st; S.screenQ = q;
   prepDisplay(st);
   addLocalTile();
+  if (!S.game.name) openGameAsk();
   pushState(); healMesh();
   sys(st.getAudioTracks().length ? 'Você está ao vivo, com áudio.' :
     'Você está ao vivo, mas SEM áudio. Para enviar o som do jogo, transmita a “Tela inteira” e marque “Compartilhar áudio do sistema”.');
@@ -1377,11 +1417,11 @@ function memberRow(id, m){
 }
 function pendingRow(id, p){
   return `<div class="member other" title="Está no canal, mas a conexão com você ainda não fechou.">
-    ${avatarHtml(null, p.name)}<div class="mname"><div class="n">${esc(p.name)}</div>${gameLine(p.game)}</div>
+    ${avatarHtml(p.av, p.name)}<div class="mname"><div class="n">${esc(p.name)}</div>${gameLine(p.game)}</div>
     <div class="micons">${(S.tries.get(id) || 0) >= 3 ? '⚠️ rede' : '⏳'}</div></div>`;
 }
 function otherRow(p){
-  return `<div class="member other">${avatarHtml(null, p.name)}<div class="mname"><div class="n">${esc(p.name)}</div>${gameLine(p.game)}</div>
+  return `<div class="member other">${avatarHtml(p.av, p.name)}<div class="mname"><div class="n">${esc(p.name)}</div>${gameLine(p.game)}</div>
     <div class="micons">${p.live ? '<span class="liveTag">AO VIVO</span>' : ''}</div></div>`;
 }
 
@@ -1416,7 +1456,7 @@ function render(){
   }).join('');
 
   // eu
-  $('#meRow').innerHTML = `${avatarHtml(S.avatar, S.name)}<div class="mname"><div class="n"><b>${esc(S.name)}</b></div>${gameLine(S.game.name) || '<span class="game">Clique para editar o perfil</span>'}</div>`;
+  $('#meRow').innerHTML = `${avatarHtml(S.avatar, S.name)}<div class="mname"><div class="n"><b>${esc(S.name)}</b></div>${S.game.name ? gameLine(S.game.name).replace('class="game"', 'class="game" title="Clique para trocar o jogo"') : '<span class="game" title="Escolher jogo">🎮 Escolher jogo…</span>'}</div>`;
 
   // botões
   const vb = $('#voiceBtn');
@@ -1478,7 +1518,15 @@ function loadPrefs(){
   $('#sizeRange').value = S.tileSize;
   $('#gameList').innerHTML = GAMES.map(g => `<option value="${esc(g.n)}">`).join('');
 }
+function renderPackPicker(){
+  const p = AVATAR_PACKS.find(x => x.id === $('#packSel').value) || AVATAR_PACKS[0];
+  $('#packPicker').innerHTML = p.items.map(i => `<button data-pack="${p.id}/${i}" title="${esc(p.name)}" style="background-image:url('avatars/${p.id}/${i}.svg')"></button>`).join('');
+  document.querySelectorAll('#packPicker button').forEach(b => b.classList.toggle('sel', !!(S.avatar && S.avatar.t === 'pack' && S.avatar.v === b.dataset.pack)));
+}
 function buildPickers(){
+  $('#packSel').innerHTML = AVATAR_PACKS.map(p => `<option value="${p.id}">${esc(p.name)} (${p.items.length})</option>`).join('');
+  $('#packSel').onchange = renderPackPicker;
+  $('#packPicker').onclick = e => { const b = e.target.closest('[data-pack]'); if (b) setAvatar({ t: 'pack', v: b.dataset.pack }); };
   $('#emojiPicker').innerHTML = EMOJIS.map(e => `<button data-emoji="${e}">${e}</button>`).join('');
   $('#srvIconPicker').innerHTML = SERVER_ICONS.map(e => `<button data-sicon="${e}">${e}</button>`).join('');
 }
@@ -1521,6 +1569,8 @@ function openSettings(focusSel){
 }
 function renderAvatarPrefs(){
   $('#avPreview').innerHTML = avatarHtml(S.avatar, S.name);
+  if (S.avatar && S.avatar.t === 'pack') $('#packSel').value = S.avatar.v.split('/')[0];
+  renderPackPicker();
   document.querySelectorAll('#emojiPicker button').forEach(b => b.classList.toggle('sel', !!(S.avatar && S.avatar.t === 'emoji' && S.avatar.v === b.dataset.emoji)));
   document.querySelectorAll('#srvIconPicker button').forEach(b => b.classList.toggle('sel', b.dataset.sicon === S.server.icon));
 }
@@ -1528,7 +1578,7 @@ function setAvatar(av){
   S.avatar = sanitizeAvatar(av);
   store('telao-avatar', JSON.stringify(S.avatar));
   renderAvatarPrefs();
-  if (S.myId) { S.members.set(S.myId, meMember()); broadcast(helloMsg()); }
+  if (S.myId) { S.members.set(S.myId, meMember()); broadcast(helloMsg()); healMesh(); }
   render();
 }
 function updateQInfo(){
@@ -1621,7 +1671,11 @@ function wireUi(){
     catch { prompt('Copie o convite:', link); }
   };
   $('#srvSettingsBtn').onclick = () => openSettings('#setSrvName');
-  $('#meRow').onclick = () => openSettings('#setName');
+  $('#meRow').onclick = e => { if (e.target.closest('.game')) openGameAsk(); else openSettings('#setName'); };
+  $('#gameChips').onclick = e => { const b = e.target.closest('[data-game]'); if (b) chooseGame(b.dataset.game); };
+  $('#gameAskOk').onclick = () => { const v = $('#gameAskInput').value.trim(); if (v) chooseGame(v); else $('#gameAsk').classList.add('hidden'); };
+  $('#gameAskInput').onkeydown = e => { if (e.key === 'Enter') $('#gameAskOk').click(); };
+  $('#gameAskClose').onclick = () => $('#gameAsk').classList.add('hidden');
   // voz e tela
   $('#voiceBtn').onclick = () => S.inVoice ? leaveVoice() : joinVoice();
   $('#muteBtn').onclick = () => { S.muted = !S.muted; applyMute(); pushState(); };
