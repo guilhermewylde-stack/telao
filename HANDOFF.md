@@ -1,0 +1,73 @@
+# Telão — Handoff (atualizado em 18/12/2026, v7)
+
+Documento para retomar o projeto em qualquer sessão nova. Leia inteiro antes de mexer.
+
+## O que é
+App web estilo Discord para um grupo de amigos: servidores com canais, transmissão de tela de jogos (com áudio), voz e chat de texto. Roda no navegador (Chrome/Edge no PC), sem backend próprio.
+
+- **Site:** https://guilhermewylde-stack.github.io/telao/
+- **Repositório:** github.com/guilhermewylde-stack/telao (público; publicar = push na `main`, o GitHub Pages atualiza em 1 a 2 min)
+- **Cópia local:** `D:\Nova pasta\Telao` no PC do Guilherme (manter em dia junto com o repo)
+- **Dono:** Guilherme (conta GitHub `guilhermewylde-stack`). Prefere tutorial completo de uma vez e respostas em português.
+
+## Arquivos
+| Arquivo | Para que serve |
+|---|---|
+| `index.html` | O app inteiro (HTML + CSS + JS num arquivo só) |
+| `icon.svg`, `icon-192.png`, `icon-512.png` | Logo (tela com botão play e ponto “ao vivo”) |
+| `manifest.webmanifest` | Permite “Instalar como app” no Chrome |
+| `LEIA-ME.md` | Manual para os usuários |
+| `HANDOFF.md` | Este documento |
+
+Fora do repo: `D:\Nova pasta\Diagnostico Rede\Diagnostico-Rede.bat` (diagnóstico de rede para Windows; híbrido .bat + PowerShell; só lê, não altera nada; se o WoW estiver logado, detecta o servidor do jogo sozinho).
+
+## Arquitetura
+- **WebRTC P2P em malha** via **PeerJS 1.5.4** (CDN jsdelivr). Sinalização no servidor público gratuito `0.peerjs.com`.
+- **STUN** do Google + **TURN** Open Relay/Metered (conta do Guilherme, app `meutelao`, chave em `CONFIG.TURN_CREDENTIALS_URL`, plano **Free 20 GB/mês**). Painel: dashboard.metered.ca. O TURN é necessário para pelo menos um amigo que está atrás de **CGNAT** da operadora.
+- **Porteiro (diretório):** por servidor existe um peer com ID fixo `telao-v7-srv-<código>`. O primeiro que entra assume; se ele sair, outro assume sozinho. Cada membro manda `list` a cada 5 s (nome, canal, ao vivo, jogo, configuração do servidor) e recebe `peers` (todos do servidor + configuração mais nova). Quem some há mais de 30 a 40 s sai da lista.
+- **Malha por canal:** cada um conecta (DataConnection) só com quem está no **mesmo canal**. Voz = chamadas de áudio entre todos do canal. Transmissão = sob demanda (o espectador pede `watch`, quem transmite liga com o vídeo).
+- **Configuração do servidor** (nome, ícone, canais) é replicada: vence o maior `ts`. Viaja no `list`/`peers` do porteiro e por `cfg` direto no canal.
+- **Persistência local** (localStorage do navegador): servidores salvos, último servidor/canal, apelido, avatar, jogo, tema, qualidade, layout. Abrindo o site, entra direto no último canal.
+- **Convite:** `#s=<código>&n=<nome>&i=<ícone>`. Link de canal: `#s=<código>&c=<canal>`.
+
+### Mensagens (DataConnection)
+`hello` (v, name, ch, avatar, voice, live, muted, q, game) · `state` · `chat` · `cfg` · `watch` · `unwatch` · `bye` · `ping`. Ao porteiro: `list` → resposta `peers`. Chamadas de mídia: `metadata.kind` = `voice` ou `screen`.
+
+## Funções (v7)
+- Servidores fixos com canais (criar, renomear, excluir canal; nome e ícone do servidor; trocar código e levar todos; sair do servidor). Barra de servidores à esquerda.
+- Transmissão: 480p até nativa, 30/60 fps, taxa de bits automática ou manual (muda ao vivo); áudio do sistema em estéreo; **🔄 Trocar fonte** sem derrubar quem assiste (replaceTrack; se mudar de “sem áudio” para “com áudio”, religa a chamada do espectador).
+- Assistir várias transmissões; layouts Grade/Destaque, arrastar para reorganizar, 📌, tela cheia, Picture in Picture, volume por vídeo.
+- Voz com mutar/ensurdecer, indicador de fala, escolha de microfone, volume por pessoa.
+- Perfil: apelido, avatar (foto redimensionada para 128 px em JPEG, ou emoji + cor), “Jogando agora” (reconhecimento automático pelo título da **janela** transmitida; lista em `GAMES`; ícones são emojis, de propósito, para não usar logos de terceiros).
+- Temas: Escuro, Meia-noite, Roxo, Neon, Vinho, Claro + cor de destaque.
+- Avisos de versão antiga, indicador “⚠️ rede” para quem não conecta, “v7 · TURN” no topo quando o TURN carregou.
+
+## Regras ao alterar
+1. **Sempre aumentar `APP_VERSION`** a cada publicação e avisar a turma para dar **Ctrl+F5 juntos**.
+2. Mudou o protocolo de forma incompatível? Troque também `CONFIG.ID_PREFIX` (ex.: `telao-v8-`), senão versões diferentes se misturam.
+3. Manter tudo em um `index.html` (sem build). Sem dependências além do PeerJS.
+4. Publicar: commit e push na `main` do repo; atualizar a cópia em `D:\Nova pasta\Telao`.
+5. Não colocar outras chaves/segredos no repo (ele é público). A chave do TURN gratuito está lá conscientemente.
+
+## Como testar sem os amigos
+Servidor PeerJS local + Chrome headless com três perfis (contextos) separados:
+```
+npm i peer@1 peerjs@1.5.4
+node -e "require('peer').PeerServer({port:9000,path:'/',host:'127.0.0.1'})"
+```
+Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apontando para `host:'127.0.0.1', port:9000, secure:false`. Playwright com `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream --auto-select-desktop-capture-source="Entire screen"` testa até transmissão e troca de fonte. Em 18/12 passaram: entrada por convite, malha de 3, chat, avatar, troca de canal com presença, renomear servidor/criar canal sincronizando entre canais, transmissão + assistir + trocar fonte, reentrada automática após recarregar.
+
+## Histórico de problemas resolvidos
+- “Fantasmas” na lista: entradas velhas no porteiro. Resolvido com limpeza por tempo.
+- Dois amigos não se viam: CGNAT. Resolvido com TURN.
+- Consumo alto do TURN e lag/quedas no WoW de um amigo: era o **Cloudflare WARP (Cloudflare One Client)** instalado. Desinstalado, parou. A latência dele de ~185 ms até o reino é rota/distância até os EUA (portal US), não problema do PC.
+- Conta Metered estava no plano Trial de 500 MB: trocar para **Free 20 GB** (Select Plan no card Free).
+
+## Ideias para depois (backlog)
+- Histórico do chat (hoje some ao trocar de canal ou recarregar).
+- Fotos de avatar visíveis também para quem está em outros canais (hoje só no canal atual).
+- Permissões (dono/moderador), senha no servidor.
+- Push-to-talk e atalhos de teclado.
+- Servidor PeerJS próprio (Render/Fly) se o `0.peerjs.com` ficar instável.
+- SFU (servidor de mídia) se o grupo crescer e muitos assistirem a mesma pessoa em alta qualidade.
+- App desktop (Electron) para detectar o jogo pelo processo, mesmo transmitindo a tela inteira.
