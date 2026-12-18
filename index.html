@@ -249,13 +249,13 @@
 /* =========================================================
    CONFIGURAÇÃO — mude à vontade
    ========================================================= */
-const APP_VERSION = 5;   // aumente a cada atualização publicada
+const APP_VERSION = 6;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v1-',            // prefixo das salas no servidor de conexão
   // TURN gratuito (Open Relay / Metered): cole aqui o link de credenciais da sua conta, ex.:
   // 'https://SEUAPP.metered.live/api/v1/turn/credentials?apiKey=SUA_CHAVE'
-  TURN_CREDENTIALS_URL: '',
+  TURN_CREDENTIALS_URL: 'https://meutelao.metered.live/api/v1/turn/credentials?apiKey=fb0a5c19b3de810b25b8c7803ccb1b51a0a8',
   PEER_OPTIONS: {
     debug: 1,
     // Para usar seu próprio servidor PeerJS, descomente e ajuste:
@@ -374,10 +374,12 @@ function initJoinScreen(){
 async function loadTurn(){
   if (!CONFIG.TURN_CREDENTIALS_URL) return;
   try {
-    const r = await fetch(CONFIG.TURN_CREDENTIALS_URL);
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 5000);   // não trava a entrada se o serviço demorar
+    const r = await fetch(CONFIG.TURN_CREDENTIALS_URL, { signal: ctl.signal });
     const list = await r.json();
     if (Array.isArray(list) && list.length) {
       CONFIG.PEER_OPTIONS.config.iceServers = [...CONFIG.PEER_OPTIONS.config.iceServers, ...list];
+      S.turnOk = true;
     }
   } catch (e) { console.warn('TURN', e); }
 }
@@ -966,7 +968,7 @@ function render(){
   const arr = [...S.members.entries()].sort((a, b) =>
     (a[0] === S.myId ? -1 : b[0] === S.myId ? 1 : a[1].name.localeCompare(b[1].name)));
   $('#count').textContent = arr.length;
-  $('#verTxt').textContent = 'v' + APP_VERSION;
+  $('#verTxt').textContent = 'v' + APP_VERSION + (S.turnOk ? ' · TURN' : '');
   $('#members').innerHTML = arr.map(([id, m]) => {
     const me = id === S.myId;
     const icons = [
