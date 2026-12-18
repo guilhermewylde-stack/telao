@@ -187,6 +187,9 @@
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v1-',            // prefixo das salas no servidor de conexão
+  // TURN gratuito (Open Relay / Metered): cole aqui o link de credenciais da sua conta, ex.:
+  // 'https://SEUAPP.metered.live/api/v1/turn/credentials?apiKey=SUA_CHAVE'
+  TURN_CREDENTIALS_URL: '',
   PEER_OPTIONS: {
     debug: 1,
     // Para usar seu próprio servidor PeerJS, descomente e ajuste:
@@ -225,6 +228,8 @@ const S = {
   voiceCalls: new Map(), audioEls: new Map(),
   screen: null, screenQ: null, screenCalls: new Map(),
   watching: new Map(),        // streamerId -> {call, tile}
+  known: new Map(),           // id -> nome (todos que o porteiro conhece)
+  pending: new Map(),         // id -> horário da última tentativa de conexão
 };
 
 /* =========================================================
@@ -290,7 +295,18 @@ function initJoinScreen(){
   $('#quality').onchange = () => store('telao-q', $('#quality').value);
 }
 
-function join(){
+async function loadTurn(){
+  if (!CONFIG.TURN_CREDENTIALS_URL) return;
+  try {
+    const r = await fetch(CONFIG.TURN_CREDENTIALS_URL);
+    const list = await r.json();
+    if (Array.isArray(list) && list.length) {
+      CONFIG.PEER_OPTIONS.config.iceServers = [...CONFIG.PEER_OPTIONS.config.iceServers, ...list];
+    }
+  } catch (e) { console.warn('TURN', e); }
+}
+
+async function join(){
   if (typeof Peer === 'undefined') { alert('Não consegui carregar a biblioteca de conexão (PeerJS). Verifique a internet.'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
     alert('Seu navegador não permite transmitir tela por aqui. Use Chrome ou Edge no computador, e abra o site por https:// (ou pelo arquivo direto).');
@@ -304,6 +320,7 @@ function join(){
   $('#app').classList.remove('hidden');
   $('#roomLabel').textContent = '# ' + S.room;
   audioCtx();
+  await loadTurn();
 
   S.peer = new Peer(CONFIG.PEER_OPTIONS);
   S.peer.on('open', id => {
@@ -335,6 +352,7 @@ function join(){
   });
 
   setInterval(heartbeat, 4000);
+  setInterval(healMesh, 10000);
   setInterval(meterTick, 120);
 }
 
@@ -358,10 +376,13 @@ function claimOrRegister(){
 
 function setupDir(dp){
   dp.on('connection', c => {
+    const peersFor = id => [...S.dirConns.entries()].filter(([x]) => x !== id)
+      .map(([x, cc]) => ({ id: x, name: clean(cc.metadata && cc.metadata.name) }));
     c.on('open', () => {
       S.dirConns.set(c.peer, c);
-      c.send({ t: 'peers', ids: [...S.dirConns.keys()].filter(x => x !== c.peer) });
+      c.send({ t: 'peers', peers: peersFor(c.peer) });
     });
+    c.on('data', d => { if (d && d.t === 'list') c.send({ t: 'peers', peers: peersFor(c.peer) }); });
     c.on('close', () => { if (S.dirConns.get(c.peer) === c) S.dirConns.delete(c.peer); });
     c.on('error', () => {});
   });
@@ -370,7 +391,7 @@ function setupDir(dp){
 function register(){
   if (S.leaving) return;
   if (S.regConn) { try { S.regConn.close(); } catch {} }
-  const c = S.peer.connect(dirId(), { reliable: true });
+  const c = S.peer.connect(dirId(), { reliable: true, metadata: { name: S.name } });
   S.regConn = c;
   let opened = false;
   const to = setTimeout(() => {
@@ -378,8 +399,11 @@ function register(){
   }, 6000);
   c.on('open', () => { opened = true; clearTimeout(to); setStatus(true); });
   c.on('data', d => {
-    if (d && d.t === 'peers' && Array.isArray(d.ids))
-      d.ids.forEach(id => { if (id !== S.myId && !S.conns.has(id)) connectTo(id); });
+    if (!d || d.t !== 'peers') return;
+    const list = Array.isArray(d.peers) ? d.peers : (d.ids || []).map(id => ({ id, name: '' }));
+    S.known = new Map(list.filter(p => p.id !== S.myId).map(p => [p.id, p.name || 'Jogador']));
+    for (const p of list) if (p.id !== S.myId && !S.conns.has(p.id)) connectTo(p.id);
+    render();
   });
   c.on('close', () => {
     if (S.regConn !== c || S.leaving) return;
@@ -395,7 +419,15 @@ function setStatus(ok, txt){
 }
 
 /* ---------- Conexões de dados entre membros ---------- */
+// A cada 10 s pergunta ao porteiro quem está na sala e tenta de novo quem ficou sem conexão
+function healMesh(){
+  if (S.regConn && S.regConn.open) { try { S.regConn.send({ t: 'list' }); } catch {} }
+}
+
 function connectTo(id){
+  const last = S.pending.get(id);
+  if (last && Date.now() - last < 12000) return;   // tentativa recente ainda em andamento
+  S.pending.set(id, Date.now());
   const c = S.peer.connect(id, { reliable: true });
   c._mine = true;
   wireConn(c);
@@ -417,6 +449,7 @@ function wireConn(c){
       S.conns.set(c.peer, c);
     }
     S.lastSeen.set(c.peer, Date.now());
+    S.pending.delete(c.peer);
     c.send(helloMsg());
   });
   c.on('data', d => onData(c.peer, d));
@@ -782,7 +815,10 @@ function render(){
       <div class="avatar" style="background:${colorFor(m.name)}">${esc(m.name.charAt(0).toUpperCase())}</div>
       <div class="mname">${esc(m.name)}${me ? ' <span class="you">(você)</span>' : ''}</div>
       <div class="micons">${icons}</div></div>`;
-  }).join('');
+  }).join('') + [...S.known.entries()].filter(([id]) => !S.members.has(id)).map(([id, name]) => `
+    <div class="member" style="opacity:.55" title="Está na sala, mas a conexão direta com você não fechou. O app tenta de novo sozinho; se persistir, configure o TURN.">
+      <div class="avatar" style="background:${colorFor(name)}">${esc(name.charAt(0).toUpperCase())}</div>
+      <div class="mname">${esc(name)}</div><div class="micons">⚠️ conectando</div></div>`).join('');
 
   // botões
   const vb = $('#voiceBtn');
