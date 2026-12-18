@@ -1,4 +1,4 @@
-# Telão — Handoff (atualizado em 18/12/2026, v9)
+# Telão — Handoff (atualizado em 18/12/2026, v10)
 
 Documento para retomar o projeto em qualquer sessão nova. Leia inteiro antes de mexer.
 
@@ -42,9 +42,9 @@ Fora do repo: `D:\Nova pasta\Diagnostico Rede\Diagnostico-Rede.bat` (diagnóstic
 - Assistir várias transmissões; layouts Grade/Destaque, arrastar para reorganizar, 📌, tela cheia, Picture in Picture, volume por vídeo.
 - Voz com mutar/ensurdecer, indicador de fala, escolha de microfone, volume por pessoa.
 - Perfil: apelido; avatar = pacote pronto (`{t:'pack', v:'rpg/dragon-head'}`), foto (JPEG 128 px em data URL, só vai para quem está no mesmo canal) ou emoji + cor. Avatares de pacote e emoji também aparecem para quem está em outros canais (vão no `list` do porteiro, campo `av`).
-- Jogo atual: ao começar a transmitir sem jogo definido, aparece a barra “O que você está jogando?” com os últimos jogos (`telao-recent-games`) e populares; clicar no jogo embaixo do próprio nome reabre. **O Chrome não informa o título da janela transmitida** (o rótulo do track vem como `window:ID` ou `screen:ID`), então o reconhecimento automático por `findGame(track.label)` quase nunca acerta; ficou só como tentativa. Ícones dos jogos são emojis, de propósito, para não usar logos de terceiros.
+- Jogo atual: ao começar a transmitir sem jogo definido, aparece a barra “O que você está jogando?” com os últimos jogos (`telao-recent-games`) e populares; clicar no jogo embaixo do próprio nome reabre. **O Chrome não informa o título da janela transmitida** (o rótulo do track vem como `window:ID` ou `screen:ID`), então o reconhecimento automático por `findGame(track.label)` quase nunca acerta; ficou só como tentativa. **Ícones dos jogos:** são os ícones oficiais dos sites de cada jogo, carregados na hora pelo serviço de favicons do Google (`google.com/s2/favicons?domain=...&sz=64`) ou do DuckDuckGo (`icons.duckduckgo.com/ip3/<domínio>.ico`, quando `src:'d'`). Não ficam salvos no repositório. Cada jogo em `GAMES` tem o domínio `d`; jogo sem domínio ou digitado à mão usa um controle genérico. Para incluir um jogo, adicionar `{k: /regex/i, n: 'Nome', d: 'site-oficial.com'}`.
 - Pacotes de avatar: gerados com `@iconify-json/game-icons` (RPG, CC BY 3.0) e `@dicebear/collection` 9.x (pixel-art CC0, adventurer CC BY 4.0, bottts livre, fun-emoji CC BY 4.0, big-ears CC BY 4.0). A lista fica embutida em `AVATAR_PACKS` no `index.html`; para acrescentar, gerar os SVGs em `avatars/<pacote>/` e atualizar a constante e o `CREDITOS.md`. Não usar arte de personagens de jogos (direitos autorais).
-- Marca (v9): ícone e logo rúnicos criados pelo Guilherme no Gemini; tema **Rúnico** é o padrão (violeta `#8B7CF6`, ciano `#67D4F5`, bronze `#C89B52`, fundo `#0B0C12`); fonte **Cinzel** (Google Fonts) nos títulos; logo animado na tela vazia do palco. Ver `marca/MARCA.md`.
+- Marca (v9): ícone e logo rúnicos criados pelo Guilherme no Gemini; tema **Rúnico** é o padrão (violeta `#8B7CF6`, ciano `#67D4F5`, bronze `#C89B52`, fundo `#0B0C12`); fonte **Cinzel** (Google Fonts) nos títulos; logo animado como **abertura única por sessão** (aparece esmaecido no centro e some; clique pula; controle em `sessionStorage['telao-splash']`). Favicon e ícone da barra usam o ícone **inteiro** (o recorte ficou estranho). Ver `marca/MARCA.md`.
 - Temas: Rúnico (padrão), Escuro, Meia-noite, Roxo, Neon, Vinho, Claro + cor de destaque.
 - Avisos de versão antiga, indicador “⚠️ rede” para quem não conecta, “v7 · TURN” no topo quando o TURN carregou.
 

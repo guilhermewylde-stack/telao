@@ -8,11 +8,14 @@
 |---|---|
 | `marca/icone-1024.png` | Ícone principal (monitor rúnico com ondas). Fonte para todos os tamanhos. |
 | `icon-512.png`, `icon-192.png`, `apple-touch-icon.png` | Ícone do app instalado (Chrome/Android/iOS). |
-| `favicon-64.png`, `marca/icone-compacto-256.png` | Versão recortada (só o monitor), para tamanhos pequenos: aba do navegador, barra lateral. |
+| `favicon-32.png`, `favicon-64.png` | Ícone inteiro reduzido, para a aba do navegador. |
+| `marca/icone-compacto-256.png` | Recorte só do monitor (reserva; no app ficou estranho, preferir o ícone inteiro). |
 | `marca/logo-horizontal.png` (1200 px) e `-600.webp` | Logo completo com o nome "Telão" (fundo transparente). Tela de entrada, materiais. |
 | `marca/logo-animado.mp4` | Versão animada (play elétrico e runas pulsando). Telas vazias, abertura, posts. |
 
-**Ícone pequeno:** abaixo de uns 48 px, usar sempre a versão recortada (sem as ondas de runas), que continua legível.
+**Ícone pequeno:** usar o ícone inteiro, mesmo reduzido; o recorte sem as ondas descaracteriza a marca.
+
+**Logo animado:** usar uma vez, como abertura que aparece e some. Não deixar em loop na interface.
 
 ## Cores (tema "Rúnico", padrão do app)
 | Nome | Hex | Onde |
