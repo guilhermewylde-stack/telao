@@ -1,4 +1,4 @@
-# Telão — Handoff (atualizado em 18/12/2026, v8)
+# Telão — Handoff (atualizado em 18/12/2026, v9)
 
 Documento para retomar o projeto em qualquer sessão nova. Leia inteiro antes de mexer.
 
@@ -14,7 +14,8 @@ App web estilo Discord para um grupo de amigos: servidores com canais, transmiss
 | Arquivo | Para que serve |
 |---|---|
 | `index.html` | O app inteiro (HTML + CSS + JS num arquivo só) |
-| `icon.svg`, `icon-192.png`, `icon-512.png` | Logo (tela com botão play e ponto “ao vivo”) |
+| `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon-64.png` | Ícones do app (marca rúnica) |
+| `marca/` | Peças da marca (ícone 1024, logo horizontal, logo animado mp4) e **`marca/MARCA.md`** com cores, fonte e regras |
 | `manifest.webmanifest` | Permite “Instalar como app” no Chrome |
 | `avatars/` | 120 avatares prontos em SVG (6 pacotes) |
 | `CREDITOS.md` | Autores e licenças dos avatares (obrigatório manter, CC BY) |
@@ -43,7 +44,8 @@ Fora do repo: `D:\Nova pasta\Diagnostico Rede\Diagnostico-Rede.bat` (diagnóstic
 - Perfil: apelido; avatar = pacote pronto (`{t:'pack', v:'rpg/dragon-head'}`), foto (JPEG 128 px em data URL, só vai para quem está no mesmo canal) ou emoji + cor. Avatares de pacote e emoji também aparecem para quem está em outros canais (vão no `list` do porteiro, campo `av`).
 - Jogo atual: ao começar a transmitir sem jogo definido, aparece a barra “O que você está jogando?” com os últimos jogos (`telao-recent-games`) e populares; clicar no jogo embaixo do próprio nome reabre. **O Chrome não informa o título da janela transmitida** (o rótulo do track vem como `window:ID` ou `screen:ID`), então o reconhecimento automático por `findGame(track.label)` quase nunca acerta; ficou só como tentativa. Ícones dos jogos são emojis, de propósito, para não usar logos de terceiros.
 - Pacotes de avatar: gerados com `@iconify-json/game-icons` (RPG, CC BY 3.0) e `@dicebear/collection` 9.x (pixel-art CC0, adventurer CC BY 4.0, bottts livre, fun-emoji CC BY 4.0, big-ears CC BY 4.0). A lista fica embutida em `AVATAR_PACKS` no `index.html`; para acrescentar, gerar os SVGs em `avatars/<pacote>/` e atualizar a constante e o `CREDITOS.md`. Não usar arte de personagens de jogos (direitos autorais).
-- Temas: Escuro, Meia-noite, Roxo, Neon, Vinho, Claro + cor de destaque.
+- Marca (v9): ícone e logo rúnicos criados pelo Guilherme no Gemini; tema **Rúnico** é o padrão (violeta `#8B7CF6`, ciano `#67D4F5`, bronze `#C89B52`, fundo `#0B0C12`); fonte **Cinzel** (Google Fonts) nos títulos; logo animado na tela vazia do palco. Ver `marca/MARCA.md`.
+- Temas: Rúnico (padrão), Escuro, Meia-noite, Roxo, Neon, Vinho, Claro + cor de destaque.
 - Avisos de versão antiga, indicador “⚠️ rede” para quem não conecta, “v7 · TURN” no topo quando o TURN carregou.
 
 ## Regras ao alterar

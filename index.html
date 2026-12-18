@@ -1,13 +1,15 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="escuro">
+<html lang="pt-BR" data-theme="runico">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Telão</title>
-<meta name="theme-color" content="#0f1117">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0b0c12">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   /* ---------- Temas ---------- */
@@ -16,12 +18,13 @@
     --txt:#e6e8ef; --mut:#8b93a7; --acc:#14b8a6; --accTxt:#04201d;
     --live:#ef4444; --warn:#f59e0b;
   }
+  [data-theme=runico]{ --bg:#0b0c12; --side:#11131a; --panel:#181b24; --panel2:#21252f; --line:#2e323d; --txt:#ebe8e1; --mut:#9aa0b0; --acc:#8b7cf6; --accTxt:#0d0a24; --gold:#c89b52; --rune:#67d4f5; }
   [data-theme=meianoite]{ --bg:#0a0f1f; --side:#0f1730; --panel:#152043; --panel2:#1b2950; --line:#25356a; --txt:#e3e9ff; --mut:#8e9cc7; --acc:#60a5fa; --accTxt:#061a33; }
   [data-theme=roxo]{ --bg:#110b1c; --side:#181026; --panel:#211735; --panel2:#2a1e44; --line:#3a2b5c; --txt:#efe7ff; --mut:#a294c2; --acc:#a78bfa; --accTxt:#1c0e3a; }
   [data-theme=neon]{ --bg:#06080b; --side:#0b0f13; --panel:#10161c; --panel2:#151d25; --line:#1e2a34; --txt:#e4f5ea; --mut:#7f9a8a; --acc:#22c55e; --accTxt:#03200d; }
   [data-theme=vinho]{ --bg:#150a0d; --side:#1d0f13; --panel:#27151b; --panel2:#311b23; --line:#462631; --txt:#f7e8ec; --mut:#b59aa3; --acc:#f43f5e; --accTxt:#2a0510; }
   [data-theme=claro]{ --bg:#eef0f5; --side:#ffffff; --panel:#f4f5f9; --panel2:#e4e7ef; --line:#d4d8e3; --txt:#1a1d29; --mut:#5d6477; --acc:#0d9488; --accTxt:#ffffff; }
-  :root{ --acc2:color-mix(in srgb, var(--acc) 70%, #000); }
+  :root{ --acc2:color-mix(in srgb, var(--acc) 70%, #000); --gold:#c89b52; --rune:#67d4f5; --brandFont:'Cinzel', Georgia, 'Times New Roman', serif; }
 
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
@@ -43,8 +46,14 @@
   /* ---------- Marca ---------- */
   .brand{display:flex;align-items:center;gap:10px}
   .brand svg{flex:none;border-radius:24%}
-  .word{font-weight:800;letter-spacing:-.5px}
-  .word span{background:linear-gradient(90deg,var(--acc),#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .word{font-family:var(--brandFont);font-weight:800;letter-spacing:.5px;background:linear-gradient(180deg,#f4f5f8 10%,#9ea6b6 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  [data-theme=claro] .word{background:linear-gradient(180deg,#3b4150,#1a1d29);-webkit-background-clip:text;background-clip:text}
+  .word span{background:linear-gradient(180deg,#c9bcff 5%,#7a64e8 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .srvTitle,.secTitle,.sgrid section h4{font-family:var(--brandFont);letter-spacing:.8px}
+  .brandHero{display:block;width:100%;max-width:440px;height:auto;margin:0 auto 10px;filter:drop-shadow(0 6px 24px rgba(139,124,246,.25))}
+  .brandVideo{display:block;width:min(380px,90%);margin:0 auto 14px;border-radius:14px;border:1px solid var(--line);background:#0b0c12}
+  .railLogo{width:48px;height:48px;border-radius:14px;flex:none;box-shadow:0 0 0 1px var(--line)}
+  .joinWrap{width:min(470px,100%)}
 
   /* ---------- Avatares ---------- */
   .avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex:none;box-shadow:0 0 0 2px transparent;transition:box-shadow .1s;background-size:cover;background-position:center;font-size:16px;line-height:1}
@@ -189,9 +198,10 @@
 
 <!-- ================= ENTRADA ================= -->
 <section id="joinScreen" class="hidden">
-  <div class="card">
-    <div class="brand" id="joinBrand"></div>
-    <p>Transmita a tela dos seus jogos e converse com os amigos, direto do navegador.</p>
+  <div class="joinWrap">
+  <img class="brandHero" src="marca/logo-horizontal-600.webp" alt="Telão" width="600" height="223">
+  <div class="card" style="width:100%">
+    <p style="margin-top:0">Transmita a tela dos seus jogos e converse com os amigos, direto do navegador.</p>
     <label for="name">Seu apelido</label>
     <input id="name" maxlength="24" placeholder="Ex.: Guilherme">
 
@@ -211,11 +221,14 @@
     <div class="row"><input id="inviteInput" placeholder="Cole o link ou o código"><button id="joinInvite">Entrar</button></div>
     <div class="tip">Use o Chrome ou o Edge no computador. Os servidores ficam salvos neste navegador; da próxima vez você já entra direto.</div>
   </div>
+  </div>
 </section>
 
 <!-- ================= APP ================= -->
 <section id="app" class="hidden">
   <nav id="rail">
+    <img class="railLogo" src="favicon-64.png" alt="Telão" title="Telão">
+    <div class="railSep"></div>
     <div id="railList" style="display:contents"></div>
     <div class="railSep"></div>
     <button class="srvIcon" id="railAdd" title="Criar ou entrar em outro servidor">+</button>
@@ -267,7 +280,7 @@
     <div id="liveStrip"></div>
     <div id="stage">
       <div id="tiles"></div>
-      <div class="empty" id="emptyStage"><b>Ninguém transmitindo neste canal</b>Clique em “Transmitir tela” para mostrar seu jogo. Quando alguém do canal estiver ao vivo, aparece aqui um botão para assistir.</div>
+      <div class="empty" id="emptyStage"><video class="brandVideo" src="marca/logo-animado.mp4" autoplay muted loop playsinline aria-hidden="true"></video><b>Ninguém transmitindo neste canal</b>Clique em “Transmitir tela” para mostrar seu jogo. Quando alguém do canal estiver ao vivo, aparece aqui um botão para assistir.</div>
     </div>
   </main>
 
@@ -326,7 +339,7 @@
         <h4>Aparência</h4>
         <label for="setTheme">Tema</label>
         <select id="setTheme">
-          <option value="escuro">Escuro</option><option value="meianoite">Meia-noite</option><option value="roxo">Roxo</option>
+          <option value="runico">Rúnico (padrão)</option><option value="escuro">Escuro</option><option value="meianoite">Meia-noite</option><option value="roxo">Roxo</option>
           <option value="neon">Neon</option><option value="vinho">Vinho</option><option value="claro">Claro</option>
         </select>
         <label>Cor de destaque</label>
@@ -390,7 +403,7 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 8;   // aumente a cada atualização publicada
+const APP_VERSION = 9;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
@@ -508,20 +521,6 @@ function beep(kind){
     o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.24);
   } catch {}
 }
-
-/* ---------- Logo ---------- */
-let logoSeq = 0;
-function logoSvg(size){
-  const i = ++logoSeq;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 512 512" aria-hidden="true"><defs>
-    <linearGradient id="lg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
-    <rect width="512" height="512" rx="116" fill="url(#lg${i})"/>
-    <rect x="78" y="118" width="356" height="232" rx="40" fill="#10142a" stroke="#fff" stroke-opacity=".9" stroke-width="16"/>
-    <path d="M222 182 L318 234 L222 286 Z" fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round"/>
-    <circle cx="382" cy="160" r="20" fill="#ef4444" stroke="#10142a" stroke-width="8"/>
-    <path d="M256 350 V398 M176 402 H336" stroke="#fff" stroke-opacity=".9" stroke-width="20" stroke-linecap="round"/></svg>`;
-}
-const brandHtml = size => `${logoSvg(size)}<span class="word" style="font-size:${Math.round(size * 0.75)}px">Tel<span>ão</span></span>`;
 
 /* ---------- Avatares ---------- */
 const validPhoto = v => typeof v === 'string' && v.length < 90000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
@@ -641,7 +640,6 @@ function srvIconHtml(srv, cls = ''){
 function boot(){
   document.title = CONFIG.APP_NAME;
   loadPrefs(); applyTheme();
-  $('#joinBrand').innerHTML = brandHtml(40);
   buildPickers(); wireUi(); applyLayout();
   document.addEventListener('pointerdown', () => audioCtx(), { once: true });
 
@@ -1508,7 +1506,7 @@ function loadPrefs(){
   S.sounds = load('telao-sounds') !== '0';
   S.layout = load('telao-layout') || 'grid';
   S.tileSize = +load('telao-size') || 380;
-  S.theme = load('telao-theme') || 'escuro';
+  S.theme = load('telao-theme') || 'runico';
   S.accent = safeColor(load('telao-accent'));
   if (load('telao-nochat') === '1') $('#app').classList.add('noChat');
   for (const [k, r] of Object.entries(CONFIG.RES)) $('#setRes').add(new Option(r.label, k));
