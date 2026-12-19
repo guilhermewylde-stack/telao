@@ -2,7 +2,7 @@
 
 Transmissão de tela de jogos, voz e chat para o grupo de amigos, direto no navegador (Chrome ou Edge no computador).
 
-**Site:** https://guilhermewylde-stack.github.io/telao/
+**Site:** https://meutelao.vercel.app/
 
 ## Primeiros passos
 1. Abra o site, escolha um apelido.

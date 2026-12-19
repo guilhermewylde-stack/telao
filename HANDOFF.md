@@ -101,3 +101,7 @@ Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apo
 - Configurações → "Meus dados": baixar/restaurar cópia em JSON (contém a chave de dono/admin).
 - `vercel.json`: HTML e manifest com `no-cache` (atualização chega sem Ctrl+F5); avatares e marca com cache de 7 dias.
 - O GitHub Pages continua no ar só como ponte de redirecionamento.
+
+## v14 — Endereço oficial: https://meutelao.vercel.app/
+- Projeto Vercel `meutelao` ligado ao repositório (deploy automático a cada push no `main`).
+- `NEW_HOME` ligado: o GitHub Pages agora só redireciona para a Vercel levando os dados. Não desligar o Pages.
