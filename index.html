@@ -187,6 +187,21 @@
   .sys{font-size:12px;color:var(--mut);font-style:italic;margin:0 0 8px}
   .daySep{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mut);margin:10px 0;text-transform:uppercase;letter-spacing:.5px}
   .daySep::before,.daySep::after{content:'';flex:1;border-top:1px solid var(--line)}
+  .msg{position:relative}
+  .msg .reactBtn{position:absolute;right:0;top:-4px;display:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:0 6px;font-size:13px;cursor:pointer;color:var(--mut)}
+  .msg:hover .reactBtn{display:block}
+  .reacts{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+  .reacts:empty{display:none}
+  .reacts button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 7px;font-size:12px;cursor:pointer;color:var(--txt)}
+  .reacts button.mine{border-color:var(--acc);background:color-mix(in srgb, var(--acc) 22%, transparent)}
+  .reactPick{position:fixed;z-index:60;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 6px 20px #0008}
+  .reactPick button{background:none;border:0;font-size:19px;cursor:pointer;padding:2px 4px;border-radius:6px;color:var(--txt)}
+  .reactPick button:hover{background:var(--panel2)}
+  #typing{min-height:16px;font-size:12px;color:var(--mut);padding:0 10px 2px;font-style:italic}
+  .net{display:inline-flex;align-items:flex-end;gap:1px;height:12px;cursor:help}
+  .net i{display:block;width:3px;background:var(--line);border-radius:1px}
+  .net i:nth-child(1){height:4px}.net i:nth-child(2){height:8px}.net i:nth-child(3){height:12px}
+  .net.g i{background:#22c55e}.net.y i:nth-child(-n+2){background:#eab308}.net.r i:nth-child(1){background:#ef4444}
   .msg.mention{background:color-mix(in srgb, var(--gold) 14%, transparent);border-left:3px solid var(--gold);border-radius:6px;padding:4px 6px;margin-left:-6px}
   .at{color:var(--acc);font-weight:600}
   .keyBtn{min-width:110px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
@@ -316,6 +331,7 @@
   <section class="chat">
     <div class="secTitle"><span id="chatTitle">Chat</span></div>
     <div id="msgs"></div>
+    <div id="typing"></div>
     <form class="chatForm" id="chatForm">
       <input id="chatInput" maxlength="1000" placeholder="Mensagem" autocomplete="off">
       <button class="pri">Enviar</button>
@@ -459,7 +475,7 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 14;   // aumente a cada atualização publicada
+const APP_VERSION = 15;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
@@ -534,7 +550,7 @@ const S = {
   members: new Map(),   // canal atual: id -> {name, avatar, game, voice, live, muted, q, v}
   conns: new Map(), lastSeen: new Map(),
   known: new Map(),     // servidor inteiro (via porteiro): id -> {name, ch, live, game}
-  pending: new Map(), tries: new Map(),
+  pending: new Map(), tries: new Map(), netq: new Map(), typing: new Map(),
   mic: null, inVoice: false, muted: false, deaf: false, voiceCalls: new Map(), audioEls: new Map(), vol: new Map(),
   screen: null, screenQ: null, screenCalls: new Map(), watching: new Map(),
   qual: { res: '720', fps: 60, kbps: 0 }, micId: '', sounds: true,
@@ -650,6 +666,46 @@ function sanitizeAvatar(a){
   if (a.t === 'pack' && PACK_SET.has(a.v)) return { t: 'pack', v: a.v };
   return null;
 }
+/* Fotos de perfil: guardadas por pessoa (uid) para aparecer também em outros canais e no histórico */
+const photoHash = v => { let h = 5381; for (let i = 0; i < v.length; i += 7) h = ((h * 33) ^ v.charCodeAt(i)) >>> 0; return (h.toString(36) + v.length.toString(36)).slice(0, 10); };
+const myPh = () => (S.avatar && S.avatar.t === 'photo') ? photoHash(S.avatar.v) : '';
+let photoMem = null;
+function photos(){
+  if (!photoMem) { photoMem = new Map(); try { for (const [u, o] of Object.entries(JSON.parse(localStorage.getItem('telao-photos') || '{}'))) if (o && validPhoto(o.v)) photoMem.set(u, o); } catch {} }
+  return photoMem;
+}
+function savePhotos(){
+  const list = [...photos().entries()].sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(0, 60);
+  photoMem = new Map(list);
+  try { localStorage.setItem('telao-photos', JSON.stringify(Object.fromEntries(list))); } catch {}
+}
+function cachePhoto(uid, av){
+  if (!uid) return;
+  const P = photos();
+  if (av && av.t === 'photo') { const h = photoHash(av.v); const o = P.get(uid); if (!o || o.h !== h) { P.set(uid, { h, v: av.v, t: Date.now() }); savePhotos(); } else o.t = Date.now(); }
+  else if (P.has(uid)) { P.delete(uid); savePhotos(); }
+}
+// Usa a foto guardada quando o avatar recebido veio "leve" (sem a foto)
+function avFor(av, uid, ph){
+  if (av || !uid) return av;
+  if (ph === '') return null;
+  const o = photos().get(uid);
+  if (!o || (ph && o.h !== ph)) return null;
+  return { t: 'photo', v: o.v };
+}
+const photoAsked = new Map();
+function fetchPhoto(id, uid, ph){
+  const k = id + ':' + ph; if (!S.peer || photoAsked.has(k) || photoAsked.size > 200) return;
+  photoAsked.set(k, 1);
+  let c; try { c = S.peer.connect(id, { reliable: true, metadata: { kind: 'photo' } }); } catch { return; }
+  c.on('data', d => {
+    if (d && d.t === 'photo') { const av = sanitizeAvatar(d.av); if (av && av.t === 'photo' && photoHash(av.v) === ph) { cachePhoto(uid, av); render(); rebuildChat(); } }
+    try { c.close(); } catch {}
+  });
+  c.on('error', () => {});
+  setTimeout(() => { try { c.close(); } catch {} }, 8000);
+}
+
 function avatarHtml(av, name, extraStyle = ''){
   if (av && av.t === 'photo') return `<div class="avatar" style="background-image:url('${av.v}');${extraStyle}"></div>`;
   if (av && av.t === 'pack') return `<div class="avatar" style="background-image:url('avatars/${av.v}.svg');background-color:var(--panel2);${extraStyle}"></div>`;
@@ -848,7 +904,7 @@ async function boot(){
   playSplash();
 
   S.name = load('telao-name');
-  S.avatar = sanitizeAvatar(loadJson('telao-avatar', null));
+  S.avatar = sanitizeAvatar(loadJson('telao-avatar', null)); try { cachePhoto(S.uid, S.avatar); } catch {}
   const g = loadJson('telao-game', null); if (g && typeof g.name === 'string') S.game = { name: g.name.slice(0, 40), auto: !!g.auto };
 
   const inv = parseInvite(location.hash.slice(1));
@@ -973,6 +1029,10 @@ async function start(){
   });
   S.peer.on('connection', c => {
     if (c.metadata && c.metadata.kind === 'admin') { c.on('data', d => handleAdmin(d)); setTimeout(() => { try { c.close(); } catch {} }, 10000); return; }
+    if (c.metadata && c.metadata.kind === 'photo') {
+      c.on('open', () => { try { c.send({ t: 'photo', av: (S.avatar && S.avatar.t === 'photo') ? S.avatar : null }); } catch {} });
+      c.on('error', () => {}); setTimeout(() => { try { c.close(); } catch {} }, 8000); return;
+    }
     c._mine = false; wireConn(c);
   });
   S.peer.on('call', onIncomingCall);
@@ -1057,7 +1117,7 @@ function setupDir(dp){
       c._seen = Date.now();
       if (!d || d.t !== 'list') return;
       S.dirConns.set(c.peer, c);
-      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av), uid: String(d.uid || '').slice(0, 18) };
+      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av), ph: /^[0-9a-z]{1,10}$/.test(d.ph || '') ? d.ph : '', uid: String(d.uid || '').slice(0, 18) };
       const cf = sanitizeServer(d.cfg);
       if (cf && cf.code === S.server.code && (!S.dirCfg || cf.ts > S.dirCfg.ts) && (!cf.sig || cf.sig !== S.dirRejected)) {
         cfgAllowed(S.dirCfg, cf).then(ok => { if (ok && cf.ts > S.dirCfg.ts) S.dirCfg = cf; else if (!ok) S.dirRejected = cf.sig || ''; });
@@ -1097,7 +1157,7 @@ function register(){
 
 function healMesh(){
   if (S.regConn && S.regConn.open) {
-    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, av: lightAvatar(), uid: S.uid, cfg: S.server }); } catch {}
+    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, av: lightAvatar(), ph: myPh(), uid: S.uid, cfg: S.server }); } catch {}
   }
   for (const [id, cc] of S.dirConns) if (Date.now() - (cc._seen || 0) > 40000) { S.dirConns.delete(id); try { cc.close(); } catch {} }
 }
@@ -1107,7 +1167,8 @@ function onPeers(d){
   if (d.cfg) adoptCfg(d.cfg);
   const prev = S.known;
   S.known = new Map(d.peers.filter(p => p && p.id && p.id !== S.myId)
-    .map(p => [p.id, { name: clean(p.name), ch: slug(p.ch), live: !!p.live, game: String(p.game || '').slice(0, 40), av: sanitizeAvatar(p.av), uid: String(p.uid || '').slice(0, 18) }]));
+    .map(p => [p.id, { name: clean(p.name), ch: slug(p.ch), live: !!p.live, game: String(p.game || '').slice(0, 40), av: sanitizeAvatar(p.av), ph: typeof p.ph === 'string' ? p.ph.slice(0, 10) : undefined, uid: String(p.uid || '').slice(0, 18) }]));
+  for (const [id, p] of S.known) if (p.ph && p.uid && !p.av) { const o = photos().get(p.uid); if (!o || o.h !== p.ph) fetchPhoto(id, p.uid, p.ph); }
   for (const [id, p] of S.known) if (p.ch === S.ch && !S.conns.has(id)) connectTo(id);
   if (S.notif.live && prev.size) for (const [id, p] of S.known) {
     const o = prev.get(id);
@@ -1410,6 +1471,7 @@ function onData(id, d, conn){
       uidOf(d.pub).then(u => {
         const mm = S.members.get(id); if (!mm || !u || u !== d.uid) return;
         mm.uid = u;
+        cachePhoto(u, mm.avatar);
         if (S.server.bans.some(b => b.u === u)) { removeMember(id); return; }
         render();
       });
@@ -1433,6 +1495,7 @@ function onData(id, d, conn){
     }
     case 'chat': {
       if (!m || typeof d.text !== 'string') break;
+      S.typing.delete(id); renderTyping();
       const msg = addChat(id, d); if (!msg) break;
       const rx = mentionRx();
       if (rx && rx.test(msg.text)) { beep('msg'); if (S.notif.mention) notify(`${msg.name} mencionou você`, msg.text.slice(0, 120), 'mention'); }
@@ -1443,6 +1506,8 @@ function onData(id, d, conn){
       try { conn.send({ t: 'hist', ch: S.ch, list: loadHist().filter(x => x.ts > (+d.since || 0)).slice(-100) }); } catch {}
       break;
     case 'hist': if (slug(d.ch) === S.ch) mergeHist(d.list); break;
+    case 'react': if (m && m.uid && typeof d.mid === 'string') applyReact(d.mid.slice(0, 40), String(d.e), m.uid, !!d.on); break;
+    case 'typing': if (m) { S.typing.set(id, Date.now()); renderTyping(); } break;
     case 'cfg': adoptCfg(d.cfg); break;
     case 'admin': handleAdmin(d); break;
     case 'watch':   if (S.screen) sendScreenTo(id); break;
@@ -1464,6 +1529,8 @@ function removeMember(id){
 
 function heartbeat(){
   broadcast({ t: 'ping' });
+  measureNet();
+  if (S.typing.size) renderTyping();
   const now = Date.now();
   for (const [id, t] of S.lastSeen) if (now - t > 16000) removeMember(id);
 }
@@ -1889,7 +1956,51 @@ const histKey = () => `telao-hist:${S.server.code}:${S.ch}`;
 function sanitizeMsg(m){
   if (!m || typeof m !== 'object' || typeof m.text !== 'string' || !m.id) return null;
   return { id: String(m.id).slice(0, 40), ts: Math.min(+m.ts || Date.now(), Date.now() + 60000), uid: String(m.uid || '').slice(0, 18),
-    name: clean(m.name), av: sanitizeAvatar(m.av), text: m.text.slice(0, 1000) };
+    name: clean(m.name), av: sanitizeAvatar(m.av), text: m.text.slice(0, 1000), r: sanitizeReacts(m.r) };
+}
+const REACTS = ['👍', '😂', '❤️', '🔥', '😮', '😢', '🎉', 'GG'];
+function sanitizeReacts(r){
+  if (!r || typeof r !== 'object') return undefined;
+  const o = {}; for (const e of REACTS) if (Array.isArray(r[e])) { const l = [...new Set(r[e].filter(u => typeof u === 'string').map(u => u.slice(0, 18)))].slice(0, 50); if (l.length) o[e] = l; }
+  return Object.keys(o).length ? o : undefined;
+}
+function applyReact(mid, e, uid, on){
+  if (!REACTS.includes(e) || !uid) return;
+  const l = loadHist(), m = l.find(x => x.id === mid); if (!m) return;
+  const r = m.r || {}; const set = new Set(r[e] || []);
+  on ? set.add(uid) : set.delete(uid);
+  if (set.size) r[e] = [...set]; else delete r[e];
+  m.r = Object.keys(r).length ? r : undefined;
+  saveHist(l);
+  const el = document.querySelector(`.msg[data-mid="${CSS.escape(mid)}"] .reacts`); if (el) el.outerHTML = reactsHtml(m);
+}
+function reactsHtml(m){
+  const r = m.r || {};
+  return `<div class="reacts">${Object.entries(r).map(([e, us]) => `<button data-react="${esc(e)}" class="${us.includes(S.uid) ? 'mine' : ''}" title="${esc(us.map(nameOfUid).join(', '))}">${esc(e)} ${us.length}</button>`).join('')}</div>`;
+}
+function toggleReact(mid, e){
+  const m = loadHist().find(x => x.id === mid); if (!m) return;
+  const on = !((m.r || {})[e] || []).includes(S.uid);
+  applyReact(mid, e, S.uid, on);
+  broadcast({ t: 'react', mid, e, on });
+}
+function openReactPick(btn, mid){
+  document.querySelectorAll('.reactPick').forEach(x => x.remove());
+  const p = document.createElement('div'); p.className = 'reactPick';
+  p.innerHTML = REACTS.map(e => `<button data-e="${esc(e)}">${esc(e)}</button>`).join('');
+  document.body.appendChild(p);
+  const r = btn.getBoundingClientRect();
+  p.style.top = Math.max(8, r.top - 44) + 'px'; p.style.left = Math.max(8, r.right - p.offsetWidth) + 'px';
+  p.onclick = ev => { const b = ev.target.closest('button'); if (b) { toggleReact(mid, b.dataset.e); p.remove(); } };
+  const off = ev => { if (!p.contains(ev.target)) { p.remove(); document.removeEventListener('mousedown', off, true); } };
+  setTimeout(() => document.addEventListener('mousedown', off, true), 0);
+}
+function renderTyping(){
+  const now = Date.now(), names = [];
+  for (const [id, t] of S.typing) { const m = S.members.get(id); if (!m || now - t > 5000) S.typing.delete(id); else names.push(m.name); }
+  const el = $('#typing'); if (!el) return;
+  el.textContent = !names.length ? '' : names.length === 1 ? `${names[0]} está digitando…` : names.length === 2 ? `${names[0]} e ${names[1]} estão digitando…` : 'Várias pessoas estão digitando…';
+  if (names.length) setTimeout(renderTyping, 5200);
 }
 const loadHist = () => (loadJson(histKey(), []) || []).map(sanitizeMsg).filter(Boolean).slice(-200);
 function saveHist(list){
@@ -1901,7 +2012,13 @@ function storeMsg(msg){ const l = loadHist(); if (l.some(x => x.id === msg.id)) 
 function mergeHist(list){
   if (!Array.isArray(list)) return;
   const l = loadHist(), ids = new Set(l.map(x => x.id)); let added = 0;
-  for (const r of list.slice(-150)) { const m = sanitizeMsg(r); if (m && !ids.has(m.id)) { l.push(m); ids.add(m.id); added++; } }
+  for (const r of list.slice(-150)) {
+    const m = sanitizeMsg(r); if (!m) continue;
+    if (!ids.has(m.id)) { l.push(m); ids.add(m.id); added++; continue; }
+    if (m.r) { const o = l.find(x => x.id === m.id); const rr = o.r || {}; let ch = false;
+      for (const [e, us] of Object.entries(m.r)) { const s2 = new Set(rr[e] || []); for (const u of us) if (!s2.has(u)) { s2.add(u); ch = true; } rr[e] = [...s2]; }
+      if (ch) { o.r = rr; added++; } }
+  }
   if (added) { saveHist(l); rebuildChat(); }
 }
 const mentionRx = () => S.name ? new RegExp('@' + S.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_])', 'iu') : null;
@@ -1918,9 +2035,10 @@ function renderMsg(msg){
   const d = document.createElement('div');
   const rx = mentionRx();
   d.className = 'msg' + (msg.uid !== S.uid && rx && rx.test(msg.text) ? ' mention' : '');
+  d.dataset.mid = msg.id;
   const time = new Date(msg.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const text = linkify(esc(msg.text)).replace(/(^|\s)(@[\p{L}\p{N}_]+)/gu, '$1<span class="at">$2</span>');
-  d.innerHTML = `${avatarHtml(msg.av, msg.name)}<div class="body"><div class="h"><b style="color:${colorFor(msg.name)}">${esc(msg.name)}</b>${time}</div><div class="t">${text}</div></div>`;
+  d.innerHTML = `${avatarHtml(avFor(msg.av, msg.uid), msg.name)}<div class="body"><div class="h"><b style="color:${colorFor(msg.name)}">${esc(msg.name)}</b>${time}</div><div class="t">${text}</div>${reactsHtml(msg)}</div><button class="reactBtn" title="Reagir">☺+</button>`;
   box.appendChild(d);
   S.lastMsgTs = Math.max(S.lastMsgTs, msg.ts);
 }
@@ -1981,6 +2099,7 @@ function memberRow(id, m){
   const me = id === S.myId;
   const icons = [
     m.voice ? `<span title="${m.muted ? 'Mutado' : 'Na voz'}">${m.muted ? '🔇' : '🎙️'}</span>` : '',
+    me ? '' : netIcon(id),
     m.live ? (me ? '<span class="liveTag">AO VIVO</span>' : `<button class="liveTag" data-watch="${esc(id)}" title="Assistir">AO VIVO</button>`) : ''
   ].join('');
   const old = !me && (m.v || 0) < APP_VERSION ? ' <span class="you" title="Versão antiga: peça Ctrl+F5">⚠️ versão antiga</span>' : '';
@@ -1988,13 +2107,47 @@ function memberRow(id, m){
     <div class="mname"><div class="n">${esc(m.name)}${me ? ' <span class="you">(você)</span>' : ''}${roleTag(m.uid)}${old}</div>${gameLine(m.game)}</div>
     <div class="micons">${icons}${menuBtn(m.uid, m.name)}</div></div>`;
 }
+function netIcon(id){
+  const q = S.netq.get(id); if (!q || q.rtt == null) return '';
+  const loss = q.loss || 0;
+  const lv = (q.rtt < 120 && loss < 2) ? 'g' : (q.rtt < 250 && loss < 8) ? 'y' : 'r';
+  const tip = `Conexão com você: ${q.rtt} ms` + (q.loss != null ? ` · perda ${q.loss.toFixed(1)}%` : '') + (q.relay ? ' · via servidor TURN (gasta a franquia)' : ' · direta');
+  return `<span class="net ${lv}" title="${tip}"><i></i><i></i><i></i></span>${q.relay ? '<span title="Via servidor TURN" style="font-size:10px;color:var(--mut)">T</span>' : ''}`;
+}
+async function measureNet(){
+  for (const [id, c] of S.conns) {
+    const pc = c && c.peerConnection; if (!pc || !c.open) continue;
+    try {
+      const st = await pc.getStats(); let pair = null; const byId = new Map();
+      st.forEach(r => { byId.set(r.id, r); });
+      st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = byId.get(r.selectedCandidatePairId); });
+      if (!pair) st.forEach(r => { if (!pair && r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) pair = r; });
+      if (!pair) continue;
+      const lc = byId.get(pair.localCandidateId), rc = byId.get(pair.remoteCandidateId);
+      const q = S.netq.get(id) || {};
+      if (pair.currentRoundTripTime != null) q.rtt = Math.round(pair.currentRoundTripTime * 1000);
+      q.relay = !!((lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay'));
+      const vc = S.voiceCalls.get(id), w = S.watching.get(id);
+      const mpc = (vc && vc.peerConnection) || (w && w.call && w.call.peerConnection);
+      if (mpc) {
+        let lost = 0, recv = 0; (await mpc.getStats()).forEach(r => { if (r.type === 'inbound-rtp') { lost += r.packetsLost || 0; recv += r.packetsReceived || 0; } });
+        if (q._l != null && recv > q._r) q.loss = Math.max(0, (lost - q._l) / ((recv - q._r) + Math.max(0, lost - q._l)) * 100);
+        q._l = lost; q._r = recv;
+      } else { q.loss = null; q._l = null; }
+      S.netq.set(id, q);
+    } catch {}
+  }
+  for (const id of [...S.netq.keys()]) if (!S.conns.has(id)) S.netq.delete(id);
+  render();
+}
+
 function pendingRow(id, p){
   return `<div class="member other" title="Está no canal, mas a conexão com você ainda não fechou.">
-    ${avatarHtml(p.av, p.name)}<div class="mname"><div class="n">${esc(p.name)}</div>${gameLine(p.game)}</div>
+    ${avatarHtml(avFor(p.av, p.uid, p.ph), p.name)}<div class="mname"><div class="n">${esc(p.name)}</div>${gameLine(p.game)}</div>
     <div class="micons">${(S.tries.get(id) || 0) >= 3 ? '⚠️ rede' : '⏳'}</div></div>`;
 }
 function otherRow(p){
-  return `<div class="member other">${avatarHtml(p.av, p.name)}<div class="mname"><div class="n">${esc(p.name)}${roleTag(p.uid)}</div>${gameLine(p.game)}</div>
+  return `<div class="member other">${avatarHtml(avFor(p.av, p.uid, p.ph), p.name)}<div class="mname"><div class="n">${esc(p.name)}${roleTag(p.uid)}</div>${gameLine(p.game)}</div>
     <div class="micons">${p.live ? '<span class="liveTag">AO VIVO</span>' : ''}${menuBtn(p.uid, p.name)}</div></div>`;
 }
 
@@ -2190,6 +2343,7 @@ function renderAvatarPrefs(){
 function setAvatar(av){
   S.avatar = sanitizeAvatar(av);
   store('telao-avatar', JSON.stringify(S.avatar));
+  cachePhoto(S.uid, S.avatar); if (S.myId) rebuildChat();
   renderAvatarPrefs();
   if (S.myId) { S.members.set(S.myId, meMember()); broadcast(helloMsg()); healMesh(); }
   render();
@@ -2376,6 +2530,17 @@ function wireUi(){
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('keyup', onKeyUp, true);
   // chat
+  let lastTypingSent = 0;
+  $('#chatInput').addEventListener('input', () => {
+    const v = $('#chatInput').value;
+    if (!v || v.startsWith('/') || Date.now() - lastTypingSent < 3000) return;
+    lastTypingSent = Date.now(); broadcast({ t: 'typing' });
+  });
+  $('#msgs').addEventListener('click', e => {
+    const msgEl = e.target.closest('.msg'); if (!msgEl || !msgEl.dataset.mid) return;
+    const rb = e.target.closest('[data-react]'); if (rb) { toggleReact(msgEl.dataset.mid, rb.dataset.react); return; }
+    if (e.target.closest('.reactBtn')) openReactPick(e.target.closest('.reactBtn'), msgEl.dataset.mid);
+  });
   $('#chatForm').onsubmit = e => {
     e.preventDefault();
     const t = $('#chatInput').value.trim().slice(0, 1000);
@@ -2384,7 +2549,7 @@ function wireUi(){
     const msg = { id: (S.uid || 'x').slice(0, 6) + '-' + Date.now().toString(36) + rnd4(), ts: Date.now(), text: t };
     broadcast({ t: 'chat', ...msg });
     addChat(S.myId, msg);
-    $('#chatInput').value = '';
+    $('#chatInput').value = ''; lastTypingSent = 0;
   };
 }
 

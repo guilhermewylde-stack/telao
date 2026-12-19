@@ -86,10 +86,8 @@ Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apo
 - Conta Metered estava no plano Trial de 500 MB: trocar para **Free 20 GB** (Select Plan no card Free).
 
 ## Ideias para depois (backlog)
-- Fotos de avatar visíveis também para quem está em outros canais (hoje só no canal atual; pacotes e emojis já aparecem).
 - Detectar o jogo de verdade exige app desktop (Electron/Tauri) lendo o processo; o navegador não permite.
 - Permissões (dono/moderador), senha no servidor.
-- Push-to-talk e atalhos de teclado.
 - Servidor PeerJS próprio (Render/Fly) se o `0.peerjs.com` ficar instável.
 - SFU (servidor de mídia) se o grupo crescer e muitos assistirem a mesma pessoa em alta qualidade.
 - App desktop (Electron) para detectar o jogo pelo processo, mesmo transmitindo a tela inteira.
@@ -105,3 +103,9 @@ Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apo
 ## v14 — Endereço oficial: https://meutelao.vercel.app/
 - Projeto Vercel `meutelao` ligado ao repositório (deploy automático a cada push no `main`).
 - `NEW_HOME` ligado: o GitHub Pages agora só redireciona para a Vercel levando os dados. Não desligar o Pages.
+
+## v15 — Rede, fotos e chat
+- **Qualidade da conexão**: a cada heartbeat (5 s), `measureNet()` lê `getStats()` da conexão de dados de cada membro (par de candidatos selecionado: RTT e se é `relay` = TURN) e, se houver voz/transmissão com a pessoa, a perda de pacotes do `inbound-rtp`. `S.netq` → `netIcon()` na lista (barras verde/amarela/vermelha; "T" = via TURN).
+- **Fotos em todos os canais**: cache local por uid em `telao-photos` (máx. 60). O `list` ao porteiro leva `ph` (hash da foto); quem vê alguém com `ph` que não tem no cache abre conexão temporária `metadata.kind='photo'` e recebe `{t:'photo', av}`. `avFor(av, uid, ph)` decide o que mostrar (lista de outros canais, pendentes e histórico do chat).
+- **Reações**: `{t:'react', mid, e, on}`; ficam na mensagem do histórico (`r: {emoji: [uids]}`), sincronizadas junto com o `hist` (união). Emojis permitidos em `REACTS`.
+- **Digitando…**: `{t:'typing'}` no máximo a cada 3 s; some após 5 s ou quando a mensagem chega.
