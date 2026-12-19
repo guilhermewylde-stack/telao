@@ -57,9 +57,25 @@
   #splash.show{opacity:1}
   #splash video{width:min(620px,86vw);height:auto;border-radius:18px;-webkit-mask-image:radial-gradient(ellipse at center,#000 55%,transparent 78%);mask-image:radial-gradient(ellipse at center,#000 55%,transparent 78%);transform:scale(.96);transition:transform 3.2s ease}
   #splash.show video{transform:scale(1.02)}
+  .srvIcon img,.srvTitle img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+  .srvIcon{overflow:hidden}
+  #srvIconTop{width:24px;height:24px;border-radius:7px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .srvPicker button{border-radius:12px}
+  .roleTag{font-size:9px;font-weight:800;letter-spacing:.5px;padding:2px 5px;border-radius:4px;background:var(--panel2);color:var(--acc);vertical-align:1px}
+  .roleTag.owner{color:#1a1206;background:var(--gold)}
+  .mmenu{padding:0 6px;background:none;color:var(--mut);font-size:16px;line-height:1}
+  .mmenu:hover{color:var(--txt)}
+  #ctxMenu{position:fixed;z-index:30;background:var(--side);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:200px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  #ctxMenu button{display:block;width:100%;text-align:left;background:none;padding:6px 10px;border-radius:6px}
+  #ctxMenu button:hover{background:var(--panel2)}
+  #ctxMenu .ctxTitle{font-weight:700;padding:4px 10px 6px}
+  #ctxMenu .ctxSub{font-size:11px;color:var(--mut);padding:2px 10px;text-transform:uppercase;letter-spacing:.5px}
+  #ctxMenu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+  .dangerTxt{color:#f87171}
+  body.locked .chan .chtools{display:none!important}
   .gicon{width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px;object-fit:contain}
   .chip .gicon,.liveCard .gicon{width:16px;height:16px}
-  .railLogo{width:48px;height:48px;border-radius:14px;flex:none;box-shadow:0 0 0 1px var(--line)}
+  .railLogo{width:52px;height:52px;flex:none;object-fit:contain}
   .joinWrap{width:min(470px,100%)}
 
   /* ---------- Avatares ---------- */
@@ -234,7 +250,7 @@
 <!-- ================= APP ================= -->
 <section id="app" class="hidden">
   <nav id="rail">
-    <img class="railLogo" src="icon-192.png" alt="Telão" title="Telão">
+    <img class="railLogo" src="marca/emblema-256.png" alt="Telão" title="Telão">
     <div class="railSep"></div>
     <div id="railList" style="display:contents"></div>
     <div class="railSep"></div>
@@ -333,7 +349,11 @@
         <label for="setSrvName">Nome do servidor</label>
         <div class="row"><input id="setSrvName" maxlength="32"><button id="saveSrvName">Salvar</button></div>
         <label>Ícone do servidor</label>
-        <div class="picker" id="srvIconPicker"></div>
+        <div class="row" style="margin-bottom:6px"><select id="srvPackSel"></select><button id="srvIconUpload" title="Usar uma imagem do computador">📷 Imagem</button></div>
+        <input type="file" id="srvIconFile" accept="image/*" class="hidden">
+        <div class="picker packPicker srvPicker" id="srvIconPicker"></div>
+        <label>Administração</label>
+        <div id="adminBox"></div>
         <label>Convite</label>
         <div class="row"><input id="setInvite" readonly><button id="copyInvite">Copiar</button></div>
         <div class="row" style="margin-top:10px">
@@ -394,6 +414,7 @@
       <li><b>Áudio do jogo:</b> ao transmitir, escolha <i>Tela inteira</i> e marque “Compartilhar áudio do sistema”. Transmitindo só uma <i>Janela</i>, o Chrome não envia o som.</li>
       <li><b>🔄 Trocar fonte</b> muda a tela/janela transmitida sem derrubar quem está assistindo.</li>
       <li><b>Jogo:</b> o ícone do jogo vem do site oficial de cada um. Ao transmitir, o Telão pergunta o que você está jogando (os últimos ficam a um clique). Para trocar, clique no jogo embaixo do seu nome.</li>
+      <li><b>Admin:</b> o criador do servidor é o dono 👑 e escolhe admins. Admins usam o ⋮ ao lado do nome de alguém ou comandos no chat (digite <b>/ajuda</b>): expulsar, banir, silenciar, parar transmissão, mover de canal, limpar o chat e trancar a edição.</li>
       <li><b>Avatares:</b> ⚙️ › Perfil tem 120 avatares prontos (RPG, pixel, robôs e outros), além de foto e emoji. Créditos e licenças em CREDITOS.md no repositório.</li>
       <li><b>Use fone de ouvido</b> para não dar eco.</li>
       <li><b>Qualidade x internet:</b> cada pessoa assistindo recebe uma cópia direto de você. Se travar, baixe a qualidade.</li>
@@ -405,13 +426,14 @@
 </div>
 
 <div id="splash" class="hidden" aria-hidden="true"><video id="splashVideo" src="marca/logo-animado.mp4" muted playsinline preload="auto"></video></div>
+<div id="ctxMenu" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 
 <script>
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 10;   // aumente a cada atualização publicada
+const APP_VERSION = 11;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
@@ -431,8 +453,10 @@ const CONFIG = {
   KBPS: [1500, 2500, 4000, 6000, 8000, 10000, 15000],
   DEFAULT_CHANNELS: [ { id: 'geral', name: 'Geral' }, { id: 'jogatina', name: 'Jogatina' }, { id: 'afk', name: 'AFK' } ],
 };
-const AVATAR_PACKS = [{"id": "rpg", "name": "RPG e fantasia", "items": ["dragon-head", "crossed-swords", "wizard-staff", "orc-head", "skull-crossed-bones", "crown", "potion-ball", "spartan-helmet", "wolf-head", "fox-head", "griffin-symbol", "evil-minion", "pirate-skull", "ninja-head", "elf-ear", "witch-flight", "battle-axe", "bow-arrow", "shield", "magic-swirl", "fire-dash", "ice-bolt", "cyborg-face", "alien-skull", "robot-golem", "cowled", "hooded-assassin", "vampire-dracula", "unicorn", "troll"]}, {"id": "pixel", "name": "Pixel retrô", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "aventura", "name": "Aventureiros", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "robos", "name": "Robôs", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "monstros", "name": "Monstrinhos", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "orelhas", "name": "Cartoon", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}];
+const AVATAR_PACKS = [{"id": "rpg", "name": "RPG e fantasia", "items": ["dragon-head", "crossed-swords", "wizard-staff", "orc-head", "skull-crossed-bones", "crown", "potion-ball", "spartan-helmet", "wolf-head", "fox-head", "griffin-symbol", "evil-minion", "pirate-skull", "ninja-head", "elf-ear", "witch-flight", "battle-axe", "bow-arrow", "shield", "magic-swirl", "fire-dash", "ice-bolt", "cyborg-face", "alien-skull", "robot-golem", "cowled", "hooded-assassin", "vampire-dracula", "unicorn", "troll", "dragon-spiral", "barbarian", "viking-helmet", "samurai-helmet", "centurion-helmet", "visored-helm", "warlock-hood", "wizard-face", "imp", "minotaur", "cyclops", "kraken-tentacle", "sea-serpent", "wyvern", "gargoyle", "golem-head", "spiked-dragon-head", "horned-skull", "crossed-axes", "broadsword", "mace-head", "trident", "war-pick", "crystal-wand", "fire-ring", "lightning-helix", "skull-shield", "heart-tower", "castle", "wolf-howl"]}, {"id": "pixel", "name": "Pixel retrô", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "aventura", "name": "Aventureiros", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "robos", "name": "Robôs", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "monstros", "name": "Monstrinhos", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "orelhas", "name": "Cartoon", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi"]}, {"id": "criaturas", "name": "Criaturas", "items": ["bear-head", "lion", "tiger-head", "eagle-head", "owl", "raven", "snake", "spider-face", "scorpion", "shark-jaws", "octopus", "frog", "gecko", "bat", "boar", "bull-horns", "deer-head", "rabbit-head", "monkey", "gorilla", "panda", "penguin", "cat", "dog-bowl", "fish-monster", "tentacle-heart", "ghost", "mummy-head", "alien-stare", "robot-antennas"]}, {"id": "lorelei", "name": "Ilustrados", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi", "sol", "tito"]}, {"id": "notion", "name": "Rabiscos", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi", "sol", "tito"]}, {"id": "thumbs", "name": "Polegares", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi", "sol", "tito"]}, {"id": "micah", "name": "Retratos", "items": ["astro", "bento", "cacau", "dante", "eco", "faisca", "gaia", "heitor", "iris", "jade", "kiko", "luna", "milo", "nina", "oto", "pipa", "quim", "rubi", "sol", "tito"]}];
+const SERVER_PACKS = [{"id": "brasoes", "name": "Brasões", "items": ["crown", "castle", "dragon-head", "wolf-head", "crossed-swords", "shield", "lion", "eagle-head", "skull-crossed-bones", "fire-dash", "lightning-helix", "crystal-ball", "tower-flag", "pirate-flag", "checkered-flag", "trophy", "laurel-crown", "beer-stein", "pizza-slice", "game-console", "gamepad", "joystick", "rocket", "planet-conquest", "ufo", "ninja-head", "samurai-helmet", "viking-helmet", "battle-axe", "bow-arrow", "potion-ball", "spell-book", "magic-swirl", "moon", "sun", "star-formation", "diamond-hard", "heart-tower", "anchor", "compass", "mountain-cave", "forest", "wave-crest", "snowflake-1", "tree-growth", "dice-six-faces-six"]}];
 const PACK_SET = new Set(AVATAR_PACKS.flatMap(p => p.items.map(i => p.id + '/' + i)));
+const SRV_PACK_SET = new Set([...SERVER_PACKS, ...AVATAR_PACKS].flatMap(p => p.items.map(i => p.id + '/' + i)));
 const POPULAR_GAMES = ['World of Warcraft','League of Legends','Counter-Strike 2','Valorant','Dota 2','Minecraft','Fortnite','GTA'];
 const EMOJIS = ['😎','🐺','🦊','🐉','👾','🤖','💀','🐱','🐼','🦁','🐸','🐧','🦉','🐙','🔥','⚡','🌙','⭐','🍕','🎧','🎮','🏆','🛡️','🧙'];
 const SERVER_ICONS = ['🎮','🕹️','⚔️','🛡️','🐉','🔥','🍻','🏆','👾','🌙','🚀','🎧','🧙','🏰','⚡','🎲'];
@@ -488,6 +512,7 @@ const S = {
   qual: { res: '720', fps: 60, kbps: 0 }, micId: '', sounds: true,
   layout: 'grid', tileSize: 380, pinned: null, orderSeq: 0, dragId: null,
   theme: 'escuro', accent: '', turnOk: false,
+  uid: '', key: null, adminMuted: false,
 };
 
 /* =========================================================
@@ -532,6 +557,57 @@ function beep(kind){
   } catch {}
 }
 
+/* ---------- Identidade e assinaturas (admin) ---------- */
+const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
+  : (v && typeof v === 'object') ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v);
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' }, SIGALG = { name: 'ECDSA', hash: 'SHA-256' };
+const pubCache = new Map(), uidCache = new Map();
+const cleanJwk = j => (j && typeof j === 'object' && typeof j.x === 'string' && typeof j.y === 'string') ? { kty: 'EC', crv: 'P-256', x: j.x.slice(0, 64), y: j.y.slice(0, 64) } : null;
+async function uidOf(jwk){
+  jwk = cleanJwk(jwk); if (!jwk) return '';
+  const k = jwk.x + '.' + jwk.y; if (uidCache.has(k)) return uidCache.get(k);
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k));
+  const u = [...new Uint8Array(d)].slice(0, 9).map(b => b.toString(16).padStart(2, '0')).join('');
+  uidCache.set(k, u); return u;
+}
+async function loadIdentity(){
+  if (!window.crypto || !crypto.subtle) return;
+  const j = loadJson('telao-id', null);
+  try {
+    if (j && j.priv && cleanJwk(j.pub)) {
+      S.key = { priv: await crypto.subtle.importKey('jwk', j.priv, ECDSA, true, ['sign']), pub: cleanJwk(j.pub) };
+    }
+  } catch { S.key = null; }
+  if (!S.key) {
+    const kp = await crypto.subtle.generateKey(ECDSA, true, ['sign', 'verify']);
+    const pub = cleanJwk(await crypto.subtle.exportKey('jwk', kp.publicKey));
+    store('telao-id', JSON.stringify({ pub, priv: await crypto.subtle.exportKey('jwk', kp.privateKey) }));
+    S.key = { priv: kp.privateKey, pub };
+  }
+  S.uid = await uidOf(S.key.pub);
+}
+async function signObj(o){ return b64(await crypto.subtle.sign(SIGALG, S.key.priv, new TextEncoder().encode(stable(o)))); }
+async function verifyObj(o, sig, jwk){
+  try {
+    jwk = cleanJwk(jwk); if (!jwk || typeof sig !== 'string') return false;
+    let k = pubCache.get(jwk.x);
+    if (!k) { k = await crypto.subtle.importKey('jwk', jwk, ECDSA, false, ['verify']); pubCache.set(jwk.x, k); }
+    return await crypto.subtle.verify(SIGALG, k, unb64(sig), new TextEncoder().encode(stable(o)));
+  } catch { return false; }
+}
+const isOwnerUid = u => !!u && !!S.server && u === S.server.owner;
+const isAdminUid = u => !!u && !!S.server && (u === S.server.owner || S.server.admins.some(a => a.u === u));
+const amAdmin = () => isAdminUid(S.uid);
+const canEdit = () => !S.server.lock || amAdmin();
+function nameOfUid(u){
+  for (const m of S.members.values()) if (m.uid === u) return m.name;
+  for (const p of S.known.values()) if (p.uid === u) return p.name;
+  const l = [...S.server.admins, ...S.server.bans].find(x => x.u === u);
+  return l ? l.n : 'alguém';
+}
+
 /* ---------- Avatares ---------- */
 const validPhoto = v => typeof v === 'string' && v.length < 90000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
 const safeColor = c => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '';
@@ -548,15 +624,15 @@ function avatarHtml(av, name, extraStyle = ''){
   if (av && av.t === 'emoji') return `<div class="avatar" style="background:${av.c || colorFor(name)};${extraStyle}">${esc(av.v)}</div>`;
   return `<div class="avatar" style="background:${colorFor(name)};${extraStyle}">${esc(String(name || '?').charAt(0).toUpperCase())}</div>`;
 }
-function resizePhoto(file){
+function resizePhoto(file, size = 128, q = 0.82){
   return new Promise((resolve, reject) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
-      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const c = document.createElement('canvas'); c.width = c.height = size;
       const s = Math.min(img.width, img.height);
-      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL('image/jpeg', 0.82));
+      resolve(c.toDataURL('image/jpeg', q));
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('imagem inválida')); };
     img.src = url;
@@ -619,11 +695,27 @@ function sanitizeServer(s){
   let chans = Array.isArray(s.channels) ? s.channels.map(c => ({ id: slug(c && c.id), name: String((c && c.name) || '').trim().slice(0, 30) })).filter(c => c.id && c.name) : [];
   const seen = new Set(); chans = chans.filter(c => !seen.has(c.id) && seen.add(c.id)).slice(0, 30);
   if (!chans.length) chans = CONFIG.DEFAULT_CHANNELS.map(c => ({ ...c }));
-  return {
+  const people = l => Array.isArray(l) ? l.filter(x => x && typeof x.u === 'string' && /^[0-9a-f]{18}$/.test(x.u)).map(x => ({ u: x.u, n: clean(x.n) })).slice(0, 100) : [];
+  const out = {
     code, name: String(s.name || 'Servidor').trim().slice(0, 32) || 'Servidor',
-    icon: String(s.icon || '🎮').slice(0, 8), channels: chans, ts: +s.ts || 0, moved: s.moved ? slug(s.moved) : ''
+    icon: sanitizeIcon(s.icon), channels: chans, ts: +s.ts || 0, moved: s.moved ? slug(s.moved) : '',
+    owner: /^[0-9a-f]{18}$/.test(s.owner || '') ? s.owner : '', admins: people(s.admins), bans: people(s.bans), lock: !!s.lock
   };
+  if (s.sig && cleanJwk(s.by)) { out.by = cleanJwk(s.by); out.sig = String(s.sig).slice(0, 200); }
+  return out;
 }
+function sanitizeIcon(ic){
+  ic = String(ic || '🎮');
+  if (ic.startsWith('pack:') && SRV_PACK_SET.has(ic.slice(5))) return ic;
+  if (ic.startsWith('img:') && ic.length < 14000 && /^img:data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ic)) return ic;
+  return ic.startsWith('pack:') || ic.startsWith('img:') ? '🎮' : ic.slice(0, 8);
+}
+function iconInner(ic){
+  if (ic.startsWith('pack:')) return `<img src="avatars/${ic.slice(5)}.svg" alt="">`;
+  if (ic.startsWith('img:')) return `<img src="${ic.slice(4)}" alt="">`;
+  return esc(ic);
+}
+const cfgBody = c => { const b = { ...c }; delete b.sig; return b; };
 const loadServers = () => (loadJson('telao-servers', []) || []).map(sanitizeServer).filter(Boolean);
 const saveServers = list => store('telao-servers', JSON.stringify(list.slice(0, 20)));
 function upsertServer(srv){ const list = loadServers(); const i = list.findIndex(x => x.code === srv.code); if (i >= 0) list[i] = srv; else list.push(srv); saveServers(list); }
@@ -632,7 +724,8 @@ const chName = id => ((S.server && S.server.channels.find(c => c.id === id)) || 
 function saveLast(){ store('telao-last', JSON.stringify({ code: S.server.code, ch: S.ch })); }
 function setHash(){ history.replaceState(null, '', '#s=' + S.server.code + '&c=' + S.ch); }
 function inviteLink(){
-  return location.href.split('#')[0] + '#s=' + S.server.code + '&n=' + encodeURIComponent(S.server.name) + '&i=' + encodeURIComponent(S.server.icon);
+  const ic = S.server.icon.startsWith('img:') ? '' : '&i=' + encodeURIComponent(S.server.icon);
+  return location.href.split('#')[0] + '#s=' + S.server.code + '&n=' + encodeURIComponent(S.server.name) + ic;
 }
 function parseInvite(text){
   text = String(text || '').trim(); if (!text) return null;
@@ -640,21 +733,22 @@ function parseInvite(text){
   if (!h.includes('=')) { const code = slug(decodeURIComponent(h)); return code ? { code, ch: '', name: '', icon: '' } : null; }
   const p = new URLSearchParams(h);
   const code = slug(p.get('s')); if (!code) return null;
-  return { code, ch: slug(p.get('c')), name: (p.get('n') || '').slice(0, 32), icon: (p.get('i') || '').slice(0, 8) };
+  return { code, ch: slug(p.get('c')), name: (p.get('n') || '').slice(0, 32), icon: sanitizeIcon(p.get('i') || '') };
 }
 function serverFromInvite(inv){
   return loadServers().find(x => x.code === inv.code) ||
     sanitizeServer({ code: inv.code, name: inv.name || 'Servidor', icon: inv.icon || '🎮', ts: 0 });
 }
 function srvIconHtml(srv, cls = ''){
-  return `<button class="srvIcon ${cls}" data-srv="${esc(srv.code)}" title="${esc(srv.name)}" style="background:${tintFor(srv.code)}">${esc(srv.icon)}</button>`;
+  return `<button class="srvIcon ${cls}" data-srv="${esc(srv.code)}" title="${esc(srv.name)}" style="background:${tintFor(srv.code)}">${iconInner(srv.icon)}</button>`;
 }
 
 /* =========================================================
    INÍCIO
    ========================================================= */
-function boot(){
+async function boot(){
   document.title = CONFIG.APP_NAME;
+  try { await loadIdentity(); } catch (e) { console.warn('identidade', e); }
   loadPrefs(); applyTheme();
   buildPickers(); wireUi(); applyLayout();
   document.addEventListener('pointerdown', () => audioCtx(), { once: true });
@@ -696,10 +790,10 @@ function showJoin(target){
   const saved = loadServers();
   $('#savedBox').classList.toggle('hidden', !saved.length);
   $('#savedList').innerHTML = saved.map(s => `<button class="savedSrv" data-enter="${esc(s.code)}">
-    <span class="srvIcon" style="background:${tintFor(s.code)}">${esc(s.icon)}</span><span>${esc(s.name)}</span></button>`).join('');
+    <span class="srvIcon" style="background:${tintFor(s.code)}">${iconInner(s.icon)}</span><span>${esc(s.name)}</span></button>`).join('');
   if (target && target.invite) {
     $('#inviteBox').classList.remove('hidden');
-    $('#inviteName').textContent = target.srv.icon + ' ' + target.srv.name;
+    $('#inviteName').textContent = target.srv.name;
     $('#acceptInvite').onclick = () => { if (requireName()) enterServer(target.srv, target.ch); };
   }
   if (!S.name) $('#name').focus();
@@ -714,9 +808,8 @@ function requireName(){
 function createServer(name){
   name = String(name || '').trim();
   if (!name) { toast('Dê um nome ao servidor'); return; }
-  const srv = sanitizeServer({ code: newCode(), name, icon: '🎮', channels: CONFIG.DEFAULT_CHANNELS, ts: Date.now() });
-  upsertServer(srv);
-  enterServer(srv, '');
+  const srv = sanitizeServer({ code: newCode(), name, icon: 'pack:brasoes/crown', channels: CONFIG.DEFAULT_CHANNELS, ts: Date.now(), owner: S.uid });
+  signCfgInto(srv).then(() => { upsertServer(srv); enterServer(srv, ''); });
 }
 function joinByInvite(text){
   const inv = parseInvite(text);
@@ -757,6 +850,12 @@ async function loadTurn(){
   } catch (e) { console.warn('TURN', e); }
 }
 
+async function signCfgInto(c){
+  if (!S.key) return c;
+  c.by = S.key.pub; delete c.sig;
+  c.sig = await signObj(cfgBody(c));
+  return c;
+}
 async function start(){
   S.joined = true;
   $('#joinScreen').classList.add('hidden');
@@ -772,11 +871,15 @@ async function start(){
   S.peer.on('open', id => {
     S.myId = id;
     S.members.set(id, meMember());
-    sys(`Você entrou em ${S.server.icon} ${S.server.name} › #${chName(S.ch)}`);
+    sys(`Você entrou em ${S.server.name} › #${chName(S.ch)}`);
     render();
     claimOrRegister();
+    resignIfNeeded();
   });
-  S.peer.on('connection', c => { c._mine = false; wireConn(c); });
+  S.peer.on('connection', c => {
+    if (c.metadata && c.metadata.kind === 'admin') { c.on('data', d => handleAdmin(d)); setTimeout(() => { try { c.close(); } catch {} }, 10000); return; }
+    c._mine = false; wireConn(c);
+  });
   S.peer.on('call', onIncomingCall);
   S.peer.on('disconnected', () => {
     if (S.leaving) return;
@@ -821,12 +924,37 @@ function claimOrRegister(){
   });
 }
 
+// Admin reassina a configuração quando ela chegou sem assinatura válida (ex.: depois de trocar o código)
+async function resignIfNeeded(){
+  if (!amAdmin() || !S.key) return;
+  const ok = S.server.sig && await verifyObj(cfgBody(S.server), S.server.sig, S.server.by);
+  if (!ok) pushCfg();
+}
+
+// Uma configuração nova só vale se for assinada por quem tem permissão
+async function cfgAllowed(cur, nw){
+  if (!nw.sig || !nw.by) return !cur.owner && !nw.owner && !nw.admins.length && !nw.bans.length && !nw.lock;
+  if (!(await verifyObj(cfgBody(nw), nw.sig, nw.by))) return false;
+  if (!cur || !cur.ts) return true;   // primeira configuração que conheço: confio (como ao aceitar um convite)
+  const who = await uidOf(nw.by);
+  if (cur.owner && nw.owner !== cur.owner) return false;
+  if (!cur.owner && nw.owner && nw.owner !== who) return false;
+  const owner = cur.owner || nw.owner;
+  const isOwner = who === owner, isAdm = isOwner || cur.admins.some(a => a.u === who);
+  const ids = l => l.map(x => x.u).sort().join(',');
+  if (ids(cur.admins) !== ids(nw.admins) && !isOwner) return false;
+  if ((ids(cur.bans) !== ids(nw.bans) || cur.lock !== nw.lock || (nw.moved && nw.moved !== cur.moved)) && !isAdm) return false;
+  if (cur.lock && !isAdm && (cur.name !== nw.name || cur.icon !== nw.icon || stable(cur.channels) !== stable(nw.channels))) return false;
+  if (owner && nw.bans.some(b => b.u === owner)) return false;
+  return true;
+}
+
 function setupDir(dp){
   S.dirCfg = S.server;
   dp.on('connection', c => {
     c.on('open', () => {
       c._seen = Date.now();
-      c._info = { name: clean(c.metadata && c.metadata.name), ch: slug(c.metadata && c.metadata.ch), live: false, game: '' };
+      c._info = { name: clean(c.metadata && c.metadata.name), ch: slug(c.metadata && c.metadata.ch), live: false, game: '', uid: String((c.metadata && c.metadata.uid) || '').slice(0, 18) };
       S.dirConns.set(c.peer, c);
       replyPeers(c);
     });
@@ -834,9 +962,11 @@ function setupDir(dp){
       c._seen = Date.now();
       if (!d || d.t !== 'list') return;
       S.dirConns.set(c.peer, c);
-      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av) };
+      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av), uid: String(d.uid || '').slice(0, 18) };
       const cf = sanitizeServer(d.cfg);
-      if (cf && cf.code === S.server.code && (!S.dirCfg || cf.ts > S.dirCfg.ts)) S.dirCfg = cf;
+      if (cf && cf.code === S.server.code && (!S.dirCfg || cf.ts > S.dirCfg.ts) && (!cf.sig || cf.sig !== S.dirRejected)) {
+        cfgAllowed(S.dirCfg, cf).then(ok => { if (ok && cf.ts > S.dirCfg.ts) S.dirCfg = cf; else if (!ok) S.dirRejected = cf.sig || ''; });
+      }
       replyPeers(c);
     });
     c.on('close', () => { if (S.dirConns.get(c.peer) === c) S.dirConns.delete(c.peer); });
@@ -846,7 +976,7 @@ function setupDir(dp){
 function replyPeers(c){
   const now = Date.now();
   const peers = [...S.dirConns.entries()]
-    .filter(([x, cc]) => x !== c.peer && now - (cc._seen || 0) < 30000 && cc._info)
+    .filter(([x, cc]) => x !== c.peer && now - (cc._seen || 0) < 30000 && cc._info && !(S.dirCfg && S.dirCfg.bans.some(b => b.u === cc._info.uid)))
     .map(([x, cc]) => ({ id: x, ...cc._info }));
   try { c.send({ t: 'peers', peers, cfg: S.dirCfg }); } catch {}
 }
@@ -854,7 +984,7 @@ function replyPeers(c){
 function register(){
   if (S.leaving) return;
   if (S.regConn) { try { S.regConn.close(); } catch {} }
-  const c = S.peer.connect(dirId(), { reliable: true, metadata: { name: S.name, ch: S.ch } });
+  const c = S.peer.connect(dirId(), { reliable: true, metadata: { name: S.name, ch: S.ch, uid: S.uid } });
   S.regConn = c;
   let opened = false;
   const to = setTimeout(() => {
@@ -872,7 +1002,7 @@ function register(){
 
 function healMesh(){
   if (S.regConn && S.regConn.open) {
-    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, av: lightAvatar(), cfg: S.server }); } catch {}
+    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, av: lightAvatar(), uid: S.uid, cfg: S.server }); } catch {}
   }
   for (const [id, cc] of S.dirConns) if (Date.now() - (cc._seen || 0) > 40000) { S.dirConns.delete(id); try { cc.close(); } catch {} }
 }
@@ -881,7 +1011,7 @@ function onPeers(d){
   if (!Array.isArray(d.peers)) return;
   if (d.cfg) adoptCfg(d.cfg);
   S.known = new Map(d.peers.filter(p => p && p.id && p.id !== S.myId)
-    .map(p => [p.id, { name: clean(p.name), ch: slug(p.ch), live: !!p.live, game: String(p.game || '').slice(0, 40), av: sanitizeAvatar(p.av) }]));
+    .map(p => [p.id, { name: clean(p.name), ch: slug(p.ch), live: !!p.live, game: String(p.game || '').slice(0, 40), av: sanitizeAvatar(p.av), uid: String(p.uid || '').slice(0, 18) }]));
   for (const [id, p] of S.known) if (p.ch === S.ch && !S.conns.has(id)) connectTo(id);
   render();
 }
@@ -892,11 +1022,21 @@ function setStatus(ok, txt){
 }
 
 /* ---------- Configuração do servidor (nome, ícone, canais) ---------- */
-function adoptCfg(raw){
+let lastRejectedSig = '';
+async function adoptCfg(raw){
   const c = sanitizeServer(raw);
-  if (!c || !S.server || c.code !== S.server.code || !(c.ts > S.server.ts)) return;
-  const nameChanged = c.name !== S.server.name || c.icon !== S.server.icon;
+  if (!c || !S.server || c.code !== S.server.code || !(c.ts > S.server.ts) || (c.sig && c.sig === lastRejectedSig)) return;
+  const cur = S.server;
+  if (!(await cfgAllowed(cur, c))) { lastRejectedSig = c.sig || ''; return; }
+  if (!(c.ts > S.server.ts)) return;
+  const nameChanged = c.name !== cur.name || c.icon !== cur.icon;
   S.server = c; upsertServer(c);
+  if (S.uid && c.bans.some(b => b.u === S.uid)) {
+    removeServer(c.code); store('telao-last', '');
+    alert(`Você foi banido do servidor “${c.name}”.`);
+    leave(); return;
+  }
+  for (const [id, m] of S.members) if (m.uid && c.bans.some(b => b.u === m.uid)) removeMember(id);
   if (c.moved) {
     sys('O código do servidor foi trocado. Indo para o novo endereço…');
     const moved = c.moved;
@@ -907,16 +1047,153 @@ function adoptCfg(raw){
     }, 800);
     return;
   }
-  if (nameChanged) sys(`Servidor agora é ${c.icon} ${c.name}`);
+  if (nameChanged) sys(`Servidor agora é ${c.name}`);
+  if ((cur.lock !== c.lock)) sys(c.lock ? 'Agora só admins podem editar o servidor e os canais.' : 'Todos podem editar o servidor e os canais de novo.');
   if (!c.channels.some(x => x.id === S.ch)) { sys('O canal em que você estava foi excluído.'); switchChannel(c.channels[0].id); }
   render();
 }
-function pushCfg(){
+async function pushCfg(){
   S.server.ts = Date.now();
+  await signCfgInto(S.server);
   upsertServer(S.server);
   broadcast({ t: 'cfg', cfg: S.server });
   healMesh();
   render();
+}
+
+/* ---------- Administração ---------- */
+async function adminSend(targetUid, act, arg){
+  if (!amAdmin()) { toast('Só o dono e os admins podem fazer isso'); return false; }
+  const body = { t: 'admin', act, target: targetUid, arg: arg || '', srv: S.server.code, ts: Date.now(), by: S.key.pub };
+  const msg = { ...body, sig: await signObj(body) };
+  if (targetUid === '*') { broadcast(msg); handleAdmin(msg, true); return true; }
+  const pid = ([...S.members.entries()].find(([, m]) => m.uid === targetUid) || [...S.known.entries()].find(([, p]) => p.uid === targetUid) || [])[0];
+  if (!pid) { toast('Essa pessoa não está online agora'); return false; }
+  const c = S.conns.get(pid);
+  if (c && c.open) c.send(msg);
+  else {
+    const ac = S.peer.connect(pid, { reliable: true, metadata: { kind: 'admin' } });
+    ac.on('open', () => { ac.send(msg); setTimeout(() => { try { ac.close(); } catch {} }, 4000); });
+  }
+  return true;
+}
+async function handleAdmin(d, self){
+  if (S.leaving || !d || d.t !== 'admin' || !S.server || d.srv !== S.server.code || Math.abs(Date.now() - (+d.ts || 0)) > 120000) return;
+  if (!self) { const body = { ...d }; delete body.sig; if (!(await verifyObj(body, d.sig, d.by))) return; }
+  const who = await uidOf(d.by);
+  if (!isAdminUid(who)) return;
+  if (d.target !== S.uid && d.target !== '*') return;
+  const by = who === S.uid ? 'Você' : nameOfUid(who);
+  switch (d.act) {
+    case 'kick':
+      alert(`${by} removeu você do servidor “${S.server.name}”. Você pode voltar pelo convite.`);
+      leave(); break;
+    case 'mute':
+      S.adminMuted = true; S.muted = true; applyMute(); pushState(); sys(`${by} silenciou seu microfone neste servidor.`); break;
+    case 'unmute':
+      S.adminMuted = false; sys(`${by} liberou seu microfone.`); render(); break;
+    case 'stopstream':
+      if (S.screen) { stopShare(); sys(`${by} encerrou sua transmissão.`); } break;
+    case 'move':
+      if (S.server.channels.some(c => c.id === d.arg) && d.arg !== S.ch) { sys(`${by} moveu você para #${chName(d.arg)}.`); switchChannel(d.arg); } break;
+    case 'clear':
+      $('#msgs').innerHTML = ''; sys(`${by} limpou o chat do canal.`); break;
+  }
+}
+function findUser(q){
+  q = String(q || '').trim().toLowerCase(); if (!q) return null;
+  const all = [...[...S.members.values()].map(m => ({ uid: m.uid, name: m.name })), ...[...S.known.values()].map(p => ({ uid: p.uid, name: p.name })),
+    ...S.server.admins.map(a => ({ uid: a.u, name: a.n })), ...S.server.bans.map(b => ({ uid: b.u, name: b.n }))].filter(x => x.uid);
+  return all.find(x => x.name.toLowerCase() === q) || all.find(x => x.name.toLowerCase().startsWith(q)) || null;
+}
+async function setAdmin(uid, name, on){
+  if (!isOwnerUid(S.uid)) return toast('Só o dono pode escolher admins');
+  if (uid === S.server.owner) return;
+  S.server.admins = S.server.admins.filter(a => a.u !== uid);
+  if (on) S.server.admins.push({ u: uid, n: clean(name) });
+  await pushCfg(); sys(on ? `${name} agora é admin.` : `${name} não é mais admin.`);
+}
+async function setBan(uid, name, on){
+  if (!amAdmin()) return toast('Só o dono e os admins podem banir');
+  if (uid === S.server.owner) return toast('O dono não pode ser banido');
+  if (isAdminUid(uid) && !isOwnerUid(S.uid)) return toast('Só o dono pode banir um admin');
+  S.server.bans = S.server.bans.filter(b => b.u !== uid);
+  if (on) { S.server.bans.push({ u: uid, n: clean(name) }); S.server.admins = isOwnerUid(S.uid) ? S.server.admins.filter(a => a.u !== uid) : S.server.admins; }
+  await pushCfg();
+  if (on) { adminSend(uid, 'kick'); sys(`${name} foi banido.`); } else sys(`${name} foi desbanido.`);
+}
+async function claimOwner(){
+  if (S.server.owner) return toast('Este servidor já tem dono');
+  if (!confirm('Tornar-se o dono deste servidor? Isso só pode ser feito uma vez.')) return;
+  S.server.owner = S.uid; await pushCfg(); sys('Agora você é o dono deste servidor.'); openSettings();
+}
+async function setLock(on){
+  if (!amAdmin()) return toast('Só o dono e os admins podem trancar');
+  S.server.lock = !!on; await pushCfg();
+}
+const COMMANDS_HELP = [
+  '/ajuda — mostra esta lista', '/dono — vira dono (só se o servidor não tiver dono)',
+  '/kick nome — expulsa (pode voltar pelo convite)', '/ban nome · /desban nome', '/mute nome · /desmute nome — microfone',
+  '/parar nome — encerra a transmissão da pessoa', '/mover nome canal', '/admin nome · /desadmin nome (só o dono)',
+  '/limpar — apaga o chat do canal para todos', '/trancar · /destrancar — só admins editam canais e servidor'
+];
+async function runCommand(text){
+  const [cmd, ...rest] = text.slice(1).split(/\s+/); const arg = rest.join(' ');
+  const need = () => { const u = findUser(arg); if (!u) toast('Não achei ninguém com esse nome'); return u; };
+  switch ((cmd || '').toLowerCase()) {
+    case 'ajuda': case 'help': COMMANDS_HELP.forEach(l => sys(l)); return;
+    case 'dono': return claimOwner();
+    case 'kick': case 'expulsar': { const u = need(); if (u && await adminSend(u.uid, 'kick')) sys(`${u.name} foi expulso.`); return; }
+    case 'ban': case 'banir': { const u = need(); if (u) setBan(u.uid, u.name, true); return; }
+    case 'desban': case 'desbanir': case 'unban': { const u = need(); if (u) setBan(u.uid, u.name, false); return; }
+    case 'mute': case 'silenciar': { const u = need(); if (u && await adminSend(u.uid, 'mute')) sys(`${u.name} foi silenciado.`); return; }
+    case 'desmute': case 'unmute': { const u = need(); if (u && await adminSend(u.uid, 'unmute')) sys(`${u.name} pode falar de novo.`); return; }
+    case 'parar': case 'stop': { const u = need(); if (u && await adminSend(u.uid, 'stopstream')) sys(`Transmissão de ${u.name} encerrada.`); return; }
+    case 'mover': case 'move': {
+      const words = rest.slice(); let ch = null, nm = '';
+      for (let k = 1; k < words.length && !ch; k++) {
+        const cand = words.slice(k).join(' '); ch = S.server.channels.find(c => c.id === slug(cand) || slug(c.name) === slug(cand)); nm = words.slice(0, k).join(' ');
+      }
+      if (!ch) return toast('Use: /mover nome canal');
+      const u = findUser(nm); if (!u) return toast('Não achei ninguém com esse nome');
+      if (await adminSend(u.uid, 'move', ch.id)) sys(`${u.name} movido para #${ch.name}.`); return;
+    }
+    case 'admin': { const u = need(); if (u) setAdmin(u.uid, u.name, true); return; }
+    case 'desadmin': { const u = need(); if (u) setAdmin(u.uid, u.name, false); return; }
+    case 'limpar': case 'clear': adminSend('*', 'clear'); return;
+    case 'trancar': case 'lock': setLock(true); return;
+    case 'destrancar': case 'unlock': setLock(false); return;
+    default: toast('Comando desconhecido. Digite /ajuda');
+  }
+}
+function openMemberMenu(uid, name, x, y){
+  const menu = $('#ctxMenu'); const me = uid === S.uid;
+  if (!amAdmin() || me || !uid) return;
+  const isAdm = isAdminUid(uid), owner = isOwnerUid(S.uid);
+  const chans = S.server.channels.map(c => `<button data-act="move" data-arg="${esc(c.id)}">↪ ${esc(c.name)}</button>`).join('');
+  menu.innerHTML = `<div class="ctxTitle">${esc(name)}</div>
+    <div class="ctxSub">Mover para</div>${chans}
+    <hr><button data-act="mute">Silenciar microfone</button><button data-act="unmute">Liberar microfone</button>
+    <button data-act="stopstream">Parar transmissão</button>
+    <hr>${owner && uid !== S.server.owner ? `<button data-act="${isAdm ? 'deladmin' : 'addadmin'}">${isAdm ? 'Remover admin' : 'Tornar admin'}</button>` : ''}
+    <button data-act="kick">Expulsar</button><button data-act="ban" class="dangerTxt">Banir</button>`;
+  menu.dataset.uid = uid; menu.dataset.name = name;
+  menu.classList.remove('hidden');
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
+  menu.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+}
+async function onMenuAction(act, arg){
+  const menu = $('#ctxMenu'), uid = menu.dataset.uid, name = menu.dataset.name;
+  menu.classList.add('hidden');
+  if (act === 'addadmin') return setAdmin(uid, name, true);
+  if (act === 'deladmin') return setAdmin(uid, name, false);
+  if (act === 'ban') { if (confirm(`Banir ${name} do servidor?`)) setBan(uid, name, true); return; }
+  if (act === 'kick' && !confirm(`Expulsar ${name}? Ele pode voltar pelo convite.`)) return;
+  if (await adminSend(uid, act, arg)) {
+    const msg = { kick: `${name} foi expulso.`, mute: `${name} foi silenciado.`, unmute: `${name} pode falar de novo.`, stopstream: `Transmissão de ${name} encerrada.`, move: `${name} movido para #${chName(arg)}.` }[act];
+    if (msg) sys(msg);
+  }
 }
 
 /* ---------- Canais ---------- */
@@ -941,6 +1218,7 @@ function switchChannel(ch){
   render();
 }
 function addChannel(){
+  if (!canEdit()) return toast('O servidor está trancado: só admins editam canais');
   const name = (prompt('Nome do novo canal:') || '').trim().slice(0, 30);
   if (!name) return;
   if (S.server.channels.length >= 30) return toast('Limite de 30 canais');
@@ -949,12 +1227,14 @@ function addChannel(){
   pushCfg();
 }
 function renameChannel(id){
+  if (!canEdit()) return toast('O servidor está trancado: só admins editam canais');
   const c = S.server.channels.find(x => x.id === id); if (!c) return;
   const name = (prompt('Novo nome do canal:', c.name) || '').trim().slice(0, 30);
   if (!name || name === c.name) return;
   c.name = name; pushCfg();
 }
 function deleteChannel(id){
+  if (!canEdit()) return toast('O servidor está trancado: só admins editam canais');
   if (S.server.channels.length <= 1) return toast('O servidor precisa ter pelo menos um canal');
   const c = S.server.channels.find(x => x.id === id); if (!c) return;
   if (!confirm(`Excluir o canal “${c.name}”? Quem estiver nele vai para outro canal.`)) return;
@@ -1000,9 +1280,9 @@ function wireConn(c){
 }
 
 const stateFields = () => ({ voice: S.inVoice, live: !!S.screen, muted: S.muted || S.deaf, q: S.screen && S.screenQ ? S.screenQ.label : '', game: S.game.name });
-const helloMsg = () => ({ t: 'hello', v: APP_VERSION, name: S.name, ch: S.ch, avatar: S.avatar, ...stateFields() });
+const helloMsg = () => ({ t: 'hello', v: APP_VERSION, name: S.name, ch: S.ch, avatar: S.avatar, uid: S.uid, pub: S.key && S.key.pub, ...stateFields() });
 const lightAvatar = () => (S.avatar && S.avatar.t !== 'photo') ? S.avatar : null;
-const meMember = () => ({ name: S.name, avatar: S.avatar, v: APP_VERSION, ...stateFields() });
+const meMember = () => ({ name: S.name, avatar: S.avatar, v: APP_VERSION, uid: S.uid, ...stateFields() });
 
 function broadcast(msg){
   for (const c of S.conns.values()) if (c.open) { try { c.send(msg); } catch {} }
@@ -1024,7 +1304,13 @@ function onData(id, d, conn){
       const name = clean(d.name);
       if (m && m.name !== name) sys(`${m.name} agora se chama ${name}`);
       S.members.set(id, { name, v: +d.v || 0, avatar: sanitizeAvatar(d.avatar), game: String(d.game || '').slice(0, 40),
-        voice: !!d.voice, live: !!d.live, muted: !!d.muted, q: String(d.q || '') });
+        voice: !!d.voice, live: !!d.live, muted: !!d.muted, q: String(d.q || ''), uid: m ? m.uid : '' });
+      uidOf(d.pub).then(u => {
+        const mm = S.members.get(id); if (!mm || !u || u !== d.uid) return;
+        mm.uid = u;
+        if (S.server.bans.some(b => b.u === u)) { removeMember(id); return; }
+        render();
+      });
       if (isNew) {
         sys(`${name} entrou no canal`); beep('join');
         if ((+d.v || 0) < APP_VERSION) sys(`${name} está com uma versão antiga do Telão. Peça para dar Ctrl+F5.`);
@@ -1045,6 +1331,7 @@ function onData(id, d, conn){
       if (m && typeof d.text === 'string') { addChat(id, d.text.slice(0, 1000)); if (document.hidden) beep('msg'); }
       break;
     case 'cfg': adoptCfg(d.cfg); break;
+    case 'admin': handleAdmin(d); break;
     case 'watch':   if (S.screen) sendScreenTo(id); break;
     case 'unwatch': closeScreenCall(id); break;
     case 'bye':     removeMember(id); break;
@@ -1434,6 +1721,12 @@ function sys(text){
 /* =========================================================
    INTERFACE
    ========================================================= */
+function roleTag(uid){
+  if (isOwnerUid(uid)) return ' <span class="roleTag owner" title="Dono do servidor">DONO</span>';
+  if (isAdminUid(uid)) return ' <span class="roleTag" title="Admin">ADMIN</span>';
+  return '';
+}
+const menuBtn = (uid, name) => (amAdmin() && uid && uid !== S.uid) ? `<button class="mmenu" data-menu="${esc(uid)}" data-mname="${esc(name)}" title="Ações de admin">⋮</button>` : '';
 function memberRow(id, m){
   const me = id === S.myId;
   const icons = [
@@ -1442,8 +1735,8 @@ function memberRow(id, m){
   ].join('');
   const old = !me && (m.v || 0) < APP_VERSION ? ' <span class="you" title="Versão antiga: peça Ctrl+F5">⚠️ versão antiga</span>' : '';
   return `<div class="member" data-id="${esc(id)}">${avatarHtml(m.avatar, m.name)}
-    <div class="mname"><div class="n">${esc(m.name)}${me ? ' <span class="you">(você)</span>' : ''}${old}</div>${gameLine(m.game)}</div>
-    <div class="micons">${icons}</div></div>`;
+    <div class="mname"><div class="n">${esc(m.name)}${me ? ' <span class="you">(você)</span>' : ''}${roleTag(m.uid)}${old}</div>${gameLine(m.game)}</div>
+    <div class="micons">${icons}${menuBtn(m.uid, m.name)}</div></div>`;
 }
 function pendingRow(id, p){
   return `<div class="member other" title="Está no canal, mas a conexão com você ainda não fechou.">
@@ -1451,15 +1744,17 @@ function pendingRow(id, p){
     <div class="micons">${(S.tries.get(id) || 0) >= 3 ? '⚠️ rede' : '⏳'}</div></div>`;
 }
 function otherRow(p){
-  return `<div class="member other">${avatarHtml(p.av, p.name)}<div class="mname"><div class="n">${esc(p.name)}</div>${gameLine(p.game)}</div>
-    <div class="micons">${p.live ? '<span class="liveTag">AO VIVO</span>' : ''}</div></div>`;
+  return `<div class="member other">${avatarHtml(p.av, p.name)}<div class="mname"><div class="n">${esc(p.name)}${roleTag(p.uid)}</div>${gameLine(p.game)}</div>
+    <div class="micons">${p.live ? '<span class="liveTag">AO VIVO</span>' : ''}${menuBtn(p.uid, p.name)}</div></div>`;
 }
 
 function render(){
   if (!S.server) return;
   // servidores salvos (barra da esquerda)
   $('#railList').innerHTML = loadServers().map(s => srvIconHtml(s, s.code === S.server.code ? 'active' : '')).join('');
-  $('#srvIconTop').textContent = S.server.icon;
+  $('#srvIconTop').innerHTML = iconInner(S.server.icon);
+  $('#addCh').classList.toggle('hidden', !canEdit());
+  document.body.classList.toggle('locked', !canEdit());
   $('#srvName').textContent = S.server.name;
   document.title = `${S.server.name} · ${CONFIG.APP_NAME}`;
   $('#verTxt').textContent = 'v' + APP_VERSION + (S.turnOk ? ' · TURN' : '');
@@ -1558,7 +1853,9 @@ function buildPickers(){
   $('#packSel').onchange = renderPackPicker;
   $('#packPicker').onclick = e => { const b = e.target.closest('[data-pack]'); if (b) setAvatar({ t: 'pack', v: b.dataset.pack }); };
   $('#emojiPicker').innerHTML = EMOJIS.map(e => `<button data-emoji="${e}">${e}</button>`).join('');
-  $('#srvIconPicker').innerHTML = SERVER_ICONS.map(e => `<button data-sicon="${e}">${e}</button>`).join('');
+  $('#srvPackSel').innerHTML = `<option value="_emoji">Emojis</option>` + [...SERVER_PACKS, ...AVATAR_PACKS].map(p => `<option value="${p.id}">${esc(p.name)} (${p.items.length})</option>`).join('');
+  $('#srvPackSel').value = 'brasoes';
+  $('#srvPackSel').onchange = renderSrvPicker;
 }
 async function fillMics(){
   try {
@@ -1593,9 +1890,33 @@ function openSettings(focusSel){
   $('#setTheme').value = S.theme;
   $('#setAccent').value = S.accent || (getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#14b8a6');
   $('#avColor').value = (S.avatar && S.avatar.c) || '#14b8a6';
-  renderAvatarPrefs(); updateQInfo(); fillMics(); renderVolList();
+  renderAvatarPrefs(); renderSrvPicker(); renderAdminBox(); updateQInfo(); fillMics(); renderVolList();
   $('#settings').classList.remove('hidden');
   if (focusSel) { const el = $(focusSel); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }
+}
+function renderSrvPicker(){
+  const id = $('#srvPackSel').value;
+  if (id === '_emoji') $('#srvIconPicker').innerHTML = SERVER_ICONS.map(e => `<button data-sicon="${e}">${e}</button>`).join('');
+  else {
+    const p = [...SERVER_PACKS, ...AVATAR_PACKS].find(x => x.id === id) || SERVER_PACKS[0];
+    $('#srvIconPicker').innerHTML = p.items.map(i => `<button data-sicon="pack:${p.id}/${i}" style="background-image:url('avatars/${p.id}/${i}.svg')"></button>`).join('');
+  }
+  document.querySelectorAll('#srvIconPicker button').forEach(b => b.classList.toggle('sel', b.dataset.sicon === S.server.icon));
+}
+function renderAdminBox(){
+  const sv = S.server, owner = isOwnerUid(S.uid), adm = amAdmin();
+  let h = '';
+  if (!sv.owner) h += `<div class="tip">Este servidor ainda não tem dono.</div><button id="claimOwner" class="pri" style="margin-top:6px">👑 Tornar-me dono</button>`;
+  else h += `<div class="tip">Dono: <b>${esc(nameOfUid(sv.owner))}</b>${owner ? ' (você)' : ''}. ${adm ? 'Você pode usar os comandos de admin (digite /ajuda no chat ou use o ⋮ ao lado do nome).' : 'Só o dono e os admins usam os comandos de moderação.'}</div>`;
+  if (sv.owner) {
+    h += `<label class="chk" style="margin-top:8px"><input type="checkbox" id="lockChk" ${sv.lock ? 'checked' : ''} ${adm ? '' : 'disabled'}> Só admins editam canais e o servidor</label>`;
+    h += `<div class="tip" style="margin-top:8px">Admins:</div>` + (sv.admins.length ? sv.admins.map(a => `<div class="volRow"><span>🛡 ${esc(a.n)}</span>${owner ? `<button data-deladmin="${a.u}" data-n="${esc(a.n)}">Remover</button>` : ''}</div>`).join('') : '<div class="tip">Nenhum.</div>');
+    h += `<div class="tip" style="margin-top:8px">Banidos:</div>` + (sv.bans.length ? sv.bans.map(b => `<div class="volRow"><span>⛔ ${esc(b.n)}</span>${adm ? `<button data-unban="${b.u}" data-n="${esc(b.n)}">Desbanir</button>` : ''}</div>`).join('') : '<div class="tip">Nenhum.</div>');
+  }
+  $('#adminBox').innerHTML = h;
+  const lock = !canEdit();
+  ['#setSrvName', '#saveSrvName', '#srvIconUpload', '#srvPackSel'].forEach(k => $(k).disabled = lock);
+  $('#newCodeBtn').disabled = !adm;
 }
 function renderAvatarPrefs(){
   $('#avPreview').innerHTML = avatarHtml(S.avatar, S.name);
@@ -1648,6 +1969,7 @@ function changeName(){
   healMesh(); render(); renderAvatarPrefs(); toast('Apelido atualizado');
 }
 function changeServerCode(){
+  if (!amAdmin()) return toast('Só o dono e os admins podem trocar o código');
   if (!confirm('Trocar o código do servidor? Todos que estão online vão junto; o link antigo para de funcionar.')) return;
   const nc = newCode();
   S.server.moved = nc; pushCfg();
@@ -1708,7 +2030,7 @@ function wireUi(){
   $('#gameAskClose').onclick = () => $('#gameAsk').classList.add('hidden');
   // voz e tela
   $('#voiceBtn').onclick = () => S.inVoice ? leaveVoice() : joinVoice();
-  $('#muteBtn').onclick = () => { S.muted = !S.muted; applyMute(); pushState(); };
+  $('#muteBtn').onclick = () => { if (S.adminMuted && S.muted) return toast('Um admin silenciou você neste servidor'); S.muted = !S.muted; applyMute(); pushState(); };
   $('#deafBtn').onclick = () => { S.deaf = !S.deaf; applyMute(); pushState(); };
   $('#shareBtn').onclick = () => S.screen ? stopShare() : startShare();
   $('#switchBtn').onclick = switchSource;
@@ -1737,8 +2059,28 @@ function wireUi(){
   $('#emojiPicker').onclick = e => { const b = e.target.closest('[data-emoji]'); if (b) setAvatar({ t: 'emoji', v: b.dataset.emoji, c: $('#avColor').value }); };
   $('#avColor').oninput = () => { if (S.avatar && S.avatar.t === 'emoji') setAvatar({ ...S.avatar, c: $('#avColor').value }); };
   // configurações: servidor
-  $('#saveSrvName').onclick = () => { const n = $('#setSrvName').value.trim().slice(0, 32); if (n && n !== S.server.name) { S.server.name = n; pushCfg(); $('#setInvite').value = inviteLink(); toast('Nome do servidor atualizado'); } };
-  $('#srvIconPicker').onclick = e => { const b = e.target.closest('[data-sicon]'); if (b && b.dataset.sicon !== S.server.icon) { S.server.icon = b.dataset.sicon; pushCfg(); renderAvatarPrefs(); $('#setInvite').value = inviteLink(); } };
+  $('#saveSrvName').onclick = () => { if (!canEdit()) return toast('Servidor trancado'); const n = $('#setSrvName').value.trim().slice(0, 32); if (n && n !== S.server.name) { S.server.name = n; pushCfg(); $('#setInvite').value = inviteLink(); toast('Nome do servidor atualizado'); } };
+  $('#srvIconPicker').onclick = e => { const b = e.target.closest('[data-sicon]'); if (!b || b.dataset.sicon === S.server.icon) return; if (!canEdit()) return toast('Servidor trancado'); S.server.icon = b.dataset.sicon; pushCfg().then(() => { renderSrvPicker(); $('#setInvite').value = inviteLink(); }); };
+  $('#srvIconUpload').onclick = () => $('#srvIconFile').click();
+  $('#srvIconFile').onchange = async () => {
+    const f = $('#srvIconFile').files[0]; $('#srvIconFile').value = ''; if (!f) return;
+    if (!canEdit()) return toast('Servidor trancado');
+    try { S.server.icon = 'img:' + await resizePhoto(f, 64, 0.8); await pushCfg(); renderSrvPicker(); toast('Ícone do servidor atualizado'); } catch { toast('Não consegui ler essa imagem'); }
+  };
+  $('#adminBox').onclick = e => {
+    const t = e.target;
+    if (t.id === 'claimOwner') return claimOwner();
+    if (t.dataset.deladmin) return setAdmin(t.dataset.deladmin, t.dataset.n, false).then(renderAdminBox);
+    if (t.dataset.unban) return setBan(t.dataset.unban, t.dataset.n, false).then(renderAdminBox);
+  };
+  $('#adminBox').onchange = e => { if (e.target.id === 'lockChk') setLock(e.target.checked).then(renderAdminBox); };
+  document.addEventListener('click', e => {
+    const mb = e.target.closest('[data-menu]');
+    if (mb) { e.stopPropagation(); const r = mb.getBoundingClientRect(); openMemberMenu(mb.dataset.menu, mb.dataset.mname, r.right, r.bottom); return; }
+    const it = e.target.closest('#ctxMenu button[data-act]');
+    if (it) return onMenuAction(it.dataset.act, it.dataset.arg);
+    if (!e.target.closest('#ctxMenu')) $('#ctxMenu').classList.add('hidden');
+  }, true);
   $('#copyInvite').onclick = async () => { try { await navigator.clipboard.writeText(inviteLink()); toast('Convite copiado!'); } catch { $('#setInvite').select(); } };
   $('#newCodeBtn').onclick = changeServerCode;
   $('#forgetSrv').onclick = forgetServer;
@@ -1754,6 +2096,7 @@ function wireUi(){
     e.preventDefault();
     const t = $('#chatInput').value.trim().slice(0, 1000);
     if (!t) return;
+    if (t.startsWith('/')) { $('#chatInput').value = ''; runCommand(t); return; }
     broadcast({ t: 'chat', text: t });
     addChat(S.myId, t);
     $('#chatInput').value = '';

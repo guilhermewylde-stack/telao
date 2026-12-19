@@ -1,4 +1,4 @@
-# Telão — Handoff (atualizado em 18/12/2026, v10)
+# Telão — Handoff (atualizado em 18/12/2026, v11)
 
 Documento para retomar o projeto em qualquer sessão nova. Leia inteiro antes de mexer.
 
@@ -17,7 +17,7 @@ App web estilo Discord para um grupo de amigos: servidores com canais, transmiss
 | `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon-64.png` | Ícones do app (marca rúnica) |
 | `marca/` | Peças da marca (ícone 1024, logo horizontal, logo animado mp4) e **`marca/MARCA.md`** com cores, fonte e regras |
 | `manifest.webmanifest` | Permite “Instalar como app” no Chrome |
-| `avatars/` | 120 avatares prontos em SVG (6 pacotes) |
+| `avatars/` | 260 avatares de usuário (10 pacotes) + 46 brasões de servidor (`avatars/brasoes`), em SVG |
 | `CREDITOS.md` | Autores e licenças dos avatares (obrigatório manter, CC BY) |
 | `LEIA-ME.md` | Manual para os usuários |
 | `HANDOFF.md` | Este documento |
@@ -47,6 +47,15 @@ Fora do repo: `D:\Nova pasta\Diagnostico Rede\Diagnostico-Rede.bat` (diagnóstic
 - Marca (v9): ícone e logo rúnicos criados pelo Guilherme no Gemini; tema **Rúnico** é o padrão (violeta `#8B7CF6`, ciano `#67D4F5`, bronze `#C89B52`, fundo `#0B0C12`); fonte **Cinzel** (Google Fonts) nos títulos; logo animado como **abertura única por sessão** (aparece esmaecido no centro e some; clique pula; controle em `sessionStorage['telao-splash']`). Favicon e ícone da barra usam o ícone **inteiro** (o recorte ficou estranho). Ver `marca/MARCA.md`.
 - Temas: Rúnico (padrão), Escuro, Meia-noite, Roxo, Neon, Vinho, Claro + cor de destaque.
 - Avisos de versão antiga, indicador “⚠️ rede” para quem não conecta, “v7 · TURN” no topo quando o TURN carregou.
+
+## Dono, admins e moderação (v11)
+- **Identidade:** cada navegador gera um par de chaves ECDSA P-256 (`localStorage['telao-id']`); `uid` = 9 bytes do SHA-256 da chave pública. Vai no `hello` (`uid`, `pub`) e no `list` do porteiro. Limpar o navegador = identidade nova (o banimento pode ser contornado assim; é a limitação de não ter servidor central).
+- **Configuração do servidor assinada:** campos `owner`, `admins[{u,n}]`, `bans[{u,n}]`, `lock`, mais `by` (chave pública de quem editou) e `sig`. `cfgAllowed(atual, nova)` decide: dono só muda se não havia dono (reivindicação, `/dono`); só o dono mexe em admins; admins mexem em banidos, trava e troca de código; com `lock`, só admins mudam nome, ícone e canais. A primeira configuração que um recém-chegado vê é aceita se a assinatura for válida (confiança no primeiro contato, como no convite). O porteiro também valida antes de repassar.
+- **Comandos de admin:** mensagem `{t:'admin', act, target(uid ou '*'), arg, srv, ts, by, sig}`; o alvo verifica assinatura, se quem mandou é admin e se tem menos de 2 min. Ações: `kick`, `mute`/`unmute` (silêncio forçado, o alvo não consegue desmutar), `stopstream`, `move` (canal), `clear` (canal inteiro). Para quem está em outro canal abre uma conexão temporária com `metadata.kind='admin'`. Banir = `bans` na configuração + `kick`; banidos são barrados pelo porteiro e por todos.
+- **Interface:** etiquetas DONO/ADMIN, botão ⋮ ao lado do nome (só para admins), painel em ⚙️ › Servidor › Administração, e comandos no chat: `/ajuda /dono /kick /ban /desban /mute /desmute /parar /mover nome canal /admin /desadmin /limpar /trancar /destrancar`.
+- Servidores criados antes da v11 não têm dono: o criador deve usar **/dono** (ou o botão “Tornar-me dono”) primeiro, antes que outro faça.
+- **Ícone do servidor:** `icon` pode ser emoji, `pack:<pacote>/<item>` (brasões e pacotes de avatar) ou `img:data:image/jpeg;base64,...` (upload 64 px, até ~14 KB). Servidores novos começam com `pack:brasoes/crown`.
+- **Marca nos ícones:** favicon e barra lateral usam `marca/emblema-*.png` (emblema com fundo transparente tirado do logo); `icon-192/512.png` são o emblema num bloco escuro arredondado com brilho violeta.
 
 ## Regras ao alterar
 1. **Sempre aumentar `APP_VERSION`** a cada publicação e avisar a turma para dar **Ctrl+F5 juntos**.
