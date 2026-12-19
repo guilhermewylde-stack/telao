@@ -185,6 +185,12 @@
   .msg .t{white-space:pre-wrap;word-wrap:break-word}
   .msg .t a{color:var(--acc)}
   .sys{font-size:12px;color:var(--mut);font-style:italic;margin:0 0 8px}
+  .daySep{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mut);margin:10px 0;text-transform:uppercase;letter-spacing:.5px}
+  .daySep::before,.daySep::after{content:'';flex:1;border-top:1px solid var(--line)}
+  .msg.mention{background:color-mix(in srgb, var(--gold) 14%, transparent);border-left:3px solid var(--gold);border-radius:6px;padding:4px 6px;margin-left:-6px}
+  .at{color:var(--acc);font-weight:600}
+  .keyBtn{min-width:110px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .keyBtn.cap{outline:2px solid var(--acc)}
   .chatForm{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}
   .chatForm input{flex:1;min-width:0}
 
@@ -387,6 +393,19 @@
         <label class="chk"><input type="checkbox" id="setSounds"> Sons de entrada, saída e mensagens</label>
         <label>Volume de cada pessoa na voz</label>
         <div id="volList"><div class="tip">Ninguém na voz agora.</div></div>
+
+        <h4>Atalhos</h4>
+        <div id="keyPrefs"></div>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="setPtt"> Apertar para falar (segurar a tecla)</label>
+        <label class="chk"><input type="checkbox" id="setMediaKey"> Usar a tecla ⏯ (mídia) do teclado para mutar</label>
+        <div class="tip">Atalhos e apertar para falar só funcionam com a janela do Telão em foco: com o jogo em foco o navegador não recebe as teclas. Para mutar sem sair do jogo, use a tecla ⏯ (pode tirar o controle do Spotify/YouTube enquanto você estiver na voz) ou o botão de microfone da janela flutuante ⧉.</div>
+
+        <h4>Notificações</h4>
+        <label class="chk"><input type="checkbox" id="nVoice"> Alguém entrou na voz do meu canal</label>
+        <label class="chk"><input type="checkbox" id="nLive"> Alguém começou a transmitir</label>
+        <label class="chk"><input type="checkbox" id="nMention"> Alguém me mencionou com @apelido</label>
+        <label class="chk"><input type="checkbox" id="nMsg"> Toda mensagem nova no chat</label>
+        <div class="tip">Aparecem no Windows quando o Telão está minimizado ou em segundo plano.</div>
       </section>
     </div>
     <button class="pri wideBtn" id="settingsClose" style="margin-top:18px">Fechar</button>
@@ -414,6 +433,8 @@
       <li><b>Áudio do jogo:</b> ao transmitir, escolha <i>Tela inteira</i> e marque “Compartilhar áudio do sistema”. Transmitindo só uma <i>Janela</i>, o Chrome não envia o som.</li>
       <li><b>🔄 Trocar fonte</b> muda a tela/janela transmitida sem derrubar quem está assistindo.</li>
       <li><b>Jogo:</b> o ícone do jogo vem do site oficial de cada um. Ao transmitir, o Telão pergunta o que você está jogando (os últimos ficam a um clique). Para trocar, clique no jogo embaixo do seu nome.</li>
+      <li><b>Chat:</b> as mensagens ficam salvas por canal; quem chega recebe o histórico de quem já está lá. Escreva <b>@apelido</b> para chamar alguém (a mensagem fica destacada e gera notificação).</li>
+      <li><b>Atalhos:</b> Ctrl+Shift+M muta, Ctrl+Shift+D ensurdece, Ctrl+Shift+S transmite (dá para trocar em ⚙️). Apertar para falar e a tecla ⏯ também estão lá.</li>
       <li><b>Admin:</b> o criador do servidor é o dono 👑 e escolhe admins. Admins usam o ⋮ ao lado do nome de alguém ou comandos no chat (digite <b>/ajuda</b>): expulsar, banir, silenciar, parar transmissão, mover de canal, limpar o chat e trancar a edição.</li>
       <li><b>Avatares:</b> ⚙️ › Perfil tem 120 avatares prontos (RPG, pixel, robôs e outros), além de foto e emoji. Créditos e licenças em CREDITOS.md no repositório.</li>
       <li><b>Use fone de ouvido</b> para não dar eco.</li>
@@ -433,7 +454,7 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 11;   // aumente a cada atualização publicada
+const APP_VERSION = 12;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
@@ -513,6 +534,10 @@ const S = {
   layout: 'grid', tileSize: 380, pinned: null, orderSeq: 0, dragId: null,
   theme: 'escuro', accent: '', turnOk: false,
   uid: '', key: null, adminMuted: false,
+  histAsked: false, sysLines: [], lastDay: '', lastMsgTs: 0,
+  notif: { voice: true, live: true, mention: true, msg: false },
+  keys: { mute: 'Ctrl+Shift+M', deaf: 'Ctrl+Shift+D', share: 'Ctrl+Shift+S', ptt: 'V' },
+  pttOn: false, pttHeld: false, mediaKey: false,
 };
 
 /* =========================================================
@@ -868,6 +893,7 @@ async function start(){
   if (typeof Peer === 'undefined') { alert('Não consegui carregar a biblioteca de conexão (PeerJS). Verifique a internet.'); return; }
 
   S.peer = new Peer(CONFIG.PEER_OPTIONS);
+  rebuildChat();
   S.peer.on('open', id => {
     S.myId = id;
     S.members.set(id, meMember());
@@ -1010,9 +1036,14 @@ function healMesh(){
 function onPeers(d){
   if (!Array.isArray(d.peers)) return;
   if (d.cfg) adoptCfg(d.cfg);
+  const prev = S.known;
   S.known = new Map(d.peers.filter(p => p && p.id && p.id !== S.myId)
     .map(p => [p.id, { name: clean(p.name), ch: slug(p.ch), live: !!p.live, game: String(p.game || '').slice(0, 40), av: sanitizeAvatar(p.av), uid: String(p.uid || '').slice(0, 18) }]));
   for (const [id, p] of S.known) if (p.ch === S.ch && !S.conns.has(id)) connectTo(id);
+  if (S.notif.live && prev.size) for (const [id, p] of S.known) {
+    const o = prev.get(id);
+    if (p.live && o && !o.live && p.ch !== S.ch) notify(`${p.name} está ao vivo`, `em #${chName(p.ch)}${p.game ? ' · ' + p.game : ''}`, 'live-' + id);
+  }
   render();
 }
 
@@ -1097,7 +1128,8 @@ async function handleAdmin(d, self){
     case 'move':
       if (S.server.channels.some(c => c.id === d.arg) && d.arg !== S.ch) { sys(`${by} moveu você para #${chName(d.arg)}.`); switchChannel(d.arg); } break;
     case 'clear':
-      $('#msgs').innerHTML = ''; sys(`${by} limpou o chat do canal.`); break;
+      try { localStorage.removeItem(histKey()); } catch {}
+      S.sysLines = []; rebuildChat(); sys(`${by} limpou o chat do canal.`); break;
   }
 }
 function findUser(q){
@@ -1210,7 +1242,8 @@ function switchChannel(ch){
   for (const id of [...S.members.keys()]) if (id !== S.myId) S.members.delete(id);
   S.ch = ch; saveLast(); setHash();
   if (S.myId) S.members.set(S.myId, meMember());
-  $('#msgs').innerHTML = '';
+  S.histAsked = false; S.sysLines = [];
+  rebuildChat();
   sys(`Você entrou em #${chName(ch)}`);
   healMesh();
   for (const [id, p] of S.known) if (p.ch === S.ch) connectTo(id);
@@ -1279,7 +1312,7 @@ function wireConn(c){
   c.on('error', e => console.warn('conn', e));
 }
 
-const stateFields = () => ({ voice: S.inVoice, live: !!S.screen, muted: S.muted || S.deaf, q: S.screen && S.screenQ ? S.screenQ.label : '', game: S.game.name });
+const stateFields = () => ({ voice: S.inVoice, live: !!S.screen, muted: S.pttOn ? false : (S.muted || S.deaf), q: S.screen && S.screenQ ? S.screenQ.label : '', game: S.game.name });
 const helloMsg = () => ({ t: 'hello', v: APP_VERSION, name: S.name, ch: S.ch, avatar: S.avatar, uid: S.uid, pub: S.key && S.key.pub, ...stateFields() });
 const lightAvatar = () => (S.avatar && S.avatar.t !== 'photo') ? S.avatar : null;
 const meMember = () => ({ name: S.name, avatar: S.avatar, v: APP_VERSION, uid: S.uid, ...stateFields() });
@@ -1311,6 +1344,7 @@ function onData(id, d, conn){
         if (S.server.bans.some(b => b.u === u)) { removeMember(id); return; }
         render();
       });
+      if (isNew && !S.histAsked) { S.histAsked = true; try { conn.send({ t: 'histreq', since: (loadHist().slice(-1)[0] || { ts: 0 }).ts - 864e5 }); } catch {} }
       if (isNew) {
         sys(`${name} entrou no canal`); beep('join');
         if ((+d.v || 0) < APP_VERSION) sys(`${name} está com uma versão antiga do Telão. Peça para dar Ctrl+F5.`);
@@ -1322,14 +1356,24 @@ function onData(id, d, conn){
       const wasLive = m.live, wasVoice = m.voice;
       Object.assign(m, { voice: !!d.voice, live: !!d.live, muted: !!d.muted, q: String(d.q || ''), game: String(d.game || '').slice(0, 40) });
       if (wasLive && !m.live) stopWatching(id, false);
-      if (!wasLive && m.live) { sys(`${m.name} começou a transmitir`); beep('join'); }
+      if (!wasLive && m.live) { sys(`${m.name} começou a transmitir`); beep('join'); if (S.notif.live) notify(`${m.name} está ao vivo`, `em #${chName(S.ch)}${m.game ? ' · ' + m.game : ''}`, 'live-' + id); }
+      if (!wasVoice && m.voice && S.notif.voice) notify(`${m.name} entrou na voz`, `#${chName(S.ch)}`, 'voice-' + id);
       if (wasVoice !== m.voice && S.inVoice) beep(m.voice ? 'vin' : 'vout');
       if (wasVoice && !m.voice) closeVoice(id);
       render(); break;
     }
-    case 'chat':
-      if (m && typeof d.text === 'string') { addChat(id, d.text.slice(0, 1000)); if (document.hidden) beep('msg'); }
+    case 'chat': {
+      if (!m || typeof d.text !== 'string') break;
+      const msg = addChat(id, d); if (!msg) break;
+      const rx = mentionRx();
+      if (rx && rx.test(msg.text)) { beep('msg'); if (S.notif.mention) notify(`${msg.name} mencionou você`, msg.text.slice(0, 120), 'mention'); }
+      else { if (document.hidden) beep('msg'); if (S.notif.msg) notify(`${msg.name} em #${chName(S.ch)}`, msg.text.slice(0, 120), 'msg-' + S.ch); }
       break;
+    }
+    case 'histreq':
+      try { conn.send({ t: 'hist', ch: S.ch, list: loadHist().filter(x => x.ts > (+d.since || 0)).slice(-100) }); } catch {}
+      break;
+    case 'hist': if (slug(d.ch) === S.ch) mergeHist(d.list); break;
     case 'cfg': adoptCfg(d.cfg); break;
     case 'admin': handleAdmin(d); break;
     case 'watch':   if (S.screen) sendScreenTo(id); break;
@@ -1368,14 +1412,15 @@ async function joinVoice(){
   applyMute();
   watchLevel(S.myId, S.mic);
   for (const [id, m] of S.members) if (id !== S.myId && m.voice) callVoice(id);
-  pushState(); beep('vin');
+  pushState(); beep('vin'); updateMediaSession();
 }
 function leaveVoice(quiet){
   for (const id of [...S.voiceCalls.keys()]) closeVoice(id);
   for (const id of [...S.audioEls.keys()]) closeVoice(id);
   if (S.mic) S.mic.getTracks().forEach(t => t.stop());
   unwatchLevel(S.myId);
-  S.mic = null; S.inVoice = false; S.muted = false; S.deaf = false;
+  S.mic = null; S.inVoice = false; S.muted = false; S.deaf = false; S.pttHeld = false;
+  updateMediaSession();
   if (!quiet) { pushState(); beep('vout'); }
 }
 function callVoice(id){
@@ -1404,9 +1449,75 @@ function closeVoice(id){
   if (el) { el.srcObject = null; el.remove(); S.audioEls.delete(id); }
   unwatchLevel(id);
 }
+const micLive = () => S.pttOn ? (S.pttHeld && !S.deaf && !S.adminMuted) : !(S.muted || S.deaf);
 function applyMute(){
-  if (S.mic) S.mic.getAudioTracks().forEach(t => t.enabled = !(S.muted || S.deaf));
+  if (S.mic) S.mic.getAudioTracks().forEach(t => t.enabled = micLive());
   for (const el of S.audioEls.values()) el.muted = S.deaf;
+  try { if (navigator.mediaSession && navigator.mediaSession.setMicrophoneActive) navigator.mediaSession.setMicrophoneActive(S.inVoice && micLive()); } catch {}
+}
+function toggleMute(){
+  if (!S.inVoice) return;
+  if (S.pttOn) { toast('Modo apertar para falar ligado: segure ' + S.keys.ptt); return; }
+  if (S.adminMuted && S.muted) { toast('Um admin silenciou você neste servidor'); return; }
+  S.muted = !S.muted; applyMute(); pushState(); beep(S.muted ? 'vout' : 'vin');
+}
+function toggleDeaf(){ if (!S.inVoice) return; S.deaf = !S.deaf; applyMute(); pushState(); }
+
+/* ---------- Atalhos de teclado ---------- */
+function comboOf(e){
+  const k = e.key === ' ' ? 'Espaço' : (e.key.length === 1 ? e.key.toUpperCase() : e.key);
+  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return '';
+  return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
+}
+let capturingKey = null;
+function onKeyDown(e){
+  if (capturingKey) {
+    e.preventDefault();
+    if (e.key === 'Escape') { capturingKey = null; renderKeyPrefs(); return; }
+    if (e.key === 'Backspace' || e.key === 'Delete') { S.keys[capturingKey] = ''; }
+    else { const c = comboOf(e); if (!c) return; S.keys[capturingKey] = c; }
+    store('telao-keys', JSON.stringify(S.keys)); capturingKey = null; renderKeyPrefs(); return;
+  }
+  if (!S.joined) return;
+  const typing = e.target.closest && e.target.closest('input,textarea,select');
+  const c = comboOf(e); if (!c) return;
+  if (S.pttOn && S.keys.ptt && c === S.keys.ptt && !(typing && !c.includes('+'))) {
+    e.preventDefault(); if (!S.pttHeld) { S.pttHeld = true; applyMute(); } return;
+  }
+  if (typing && !c.includes('Ctrl') && !c.includes('Alt')) return;
+  if (c === S.keys.mute) { e.preventDefault(); toggleMute(); }
+  else if (c === S.keys.deaf) { e.preventDefault(); toggleDeaf(); }
+  else if (c === S.keys.share) { e.preventDefault(); S.screen ? stopShare() : startShare(); }
+}
+function onKeyUp(e){
+  if (!S.pttOn || !S.pttHeld) return;
+  const k = e.key === ' ' ? 'Espaço' : (e.key.length === 1 ? e.key.toUpperCase() : e.key);
+  if (S.keys.ptt && S.keys.ptt.split('+').pop() === k) { S.pttHeld = false; applyMute(); }
+}
+window.addEventListener('blur', () => { if (S.pttHeld) { S.pttHeld = false; applyMute(); } });
+
+/* ---------- Tecla de mídia ⏯ e botão de microfone da janela flutuante ---------- */
+let silentAudio = null;
+function silentWav(){
+  const n = 8000, buf = new ArrayBuffer(44 + n), v = new DataView(buf), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function updateMediaSession(){
+  const ms = navigator.mediaSession; if (!ms) return;
+  const on = S.inVoice;
+  try { ms.setActionHandler('togglemicrophone', on ? () => toggleMute() : null); } catch {}
+  try { ms.setActionHandler('hangup', on ? () => leaveVoice() : null); } catch {}
+  const useKey = on && S.mediaKey;
+  try { ms.setActionHandler('play', useKey ? () => toggleMute() : null); ms.setActionHandler('pause', useKey ? () => toggleMute() : null); } catch {}
+  if (useKey) {
+    if (!silentAudio) { silentAudio = new Audio(silentWav()); silentAudio.loop = true; }
+    silentAudio.play().catch(() => {});
+    try { ms.metadata = new MediaMetadata({ title: 'Telão · voz', artist: S.server ? S.server.name : 'Telão', artwork: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }); ms.playbackState = 'playing'; } catch {}
+  } else if (silentAudio) { silentAudio.pause(); }
+  applyMute();
 }
 
 const meters = new Map();
@@ -1430,7 +1541,7 @@ function meterTick(){
     m.an.getByteTimeDomainData(m.buf);
     let sum = 0; for (const v of m.buf) { const x = (v - 128) / 128; sum += x * x; }
     let speaking = Math.sqrt(sum / m.buf.length) > 0.035;
-    if (id === S.myId && (S.muted || S.deaf)) speaking = false;
+    if (id === S.myId && !micLive()) speaking = false;
     document.querySelectorAll(`.member[data-id="${CSS.escape(id)}"]`).forEach(el => el.classList.toggle('speaking', speaking));
   }
 }
@@ -1704,18 +1815,88 @@ function addLocalTile(){
    ========================================================= */
 function linkify(html){ return html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>'); }
 function nearBottom(el){ return el.scrollHeight - el.scrollTop - el.clientHeight < 80; }
-function addChat(id, text){
+/* ---------- Histórico (guardado neste navegador e sincronizado com quem está no canal) ---------- */
+const histKey = () => `telao-hist:${S.server.code}:${S.ch}`;
+function sanitizeMsg(m){
+  if (!m || typeof m !== 'object' || typeof m.text !== 'string' || !m.id) return null;
+  return { id: String(m.id).slice(0, 40), ts: Math.min(+m.ts || Date.now(), Date.now() + 60000), uid: String(m.uid || '').slice(0, 18),
+    name: clean(m.name), av: sanitizeAvatar(m.av), text: m.text.slice(0, 1000) };
+}
+const loadHist = () => (loadJson(histKey(), []) || []).map(sanitizeMsg).filter(Boolean).slice(-200);
+function saveHist(list){
+  list.sort((a, b) => a.ts - b.ts);
+  try { localStorage.setItem(histKey(), JSON.stringify(list.slice(-200))); }
+  catch { try { localStorage.setItem(histKey(), JSON.stringify(list.slice(-60))); } catch {} }
+}
+function storeMsg(msg){ const l = loadHist(); if (l.some(x => x.id === msg.id)) return false; l.push(msg); saveHist(l); return true; }
+function mergeHist(list){
+  if (!Array.isArray(list)) return;
+  const l = loadHist(), ids = new Set(l.map(x => x.id)); let added = 0;
+  for (const r of list.slice(-150)) { const m = sanitizeMsg(r); if (m && !ids.has(m.id)) { l.push(m); ids.add(m.id); added++; } }
+  if (added) { saveHist(l); rebuildChat(); }
+}
+const mentionRx = () => S.name ? new RegExp('@' + S.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_])', 'iu') : null;
+function dayLabel(ts){
+  const d = new Date(ts), t = new Date(), y = new Date(Date.now() - 864e5);
+  if (d.toDateString() === t.toDateString()) return 'Hoje';
+  if (d.toDateString() === y.toDateString()) return 'Ontem';
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function renderMsg(msg){
+  const box = $('#msgs');
+  const day = new Date(msg.ts).toDateString();
+  if (day !== S.lastDay) { S.lastDay = day; const sep = document.createElement('div'); sep.className = 'daySep'; sep.textContent = dayLabel(msg.ts); box.appendChild(sep); }
+  const d = document.createElement('div');
+  const rx = mentionRx();
+  d.className = 'msg' + (msg.uid !== S.uid && rx && rx.test(msg.text) ? ' mention' : '');
+  const time = new Date(msg.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const text = linkify(esc(msg.text)).replace(/(^|\s)(@[\p{L}\p{N}_]+)/gu, '$1<span class="at">$2</span>');
+  d.innerHTML = `${avatarHtml(msg.av, msg.name)}<div class="body"><div class="h"><b style="color:${colorFor(msg.name)}">${esc(msg.name)}</b>${time}</div><div class="t">${text}</div></div>`;
+  box.appendChild(d);
+  S.lastMsgTs = Math.max(S.lastMsgTs, msg.ts);
+}
+function renderSysLine(text){
+  const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; $('#msgs').appendChild(d);
+}
+// Remonta o chat: histórico salvo + avisos desta sessão, em ordem
+function rebuildChat(){
+  const box = $('#msgs'); box.innerHTML = ''; S.lastDay = ''; S.lastMsgTs = 0;
+  const items = [...loadHist().map(m => ({ ts: m.ts, m })), ...S.sysLines.map(l => ({ ts: l.ts, s: l.text }))].sort((a, b) => a.ts - b.ts);
+  for (const it of items) it.m ? renderMsg(it.m) : renderSysLine(it.s);
+  box.scrollTop = box.scrollHeight;
+}
+function addChat(id, payload){
   const m = S.members.get(id) || { name: 'Jogador' };
-  const box = $('#msgs'), stick = nearBottom(box);
-  const d = document.createElement('div'); d.className = 'msg';
-  const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  d.innerHTML = `${avatarHtml(m.avatar, m.name)}<div class="body"><div class="h"><b style="color:${colorFor(m.name)}">${esc(m.name)}</b>${time}</div><div class="t">${linkify(esc(text))}</div></div>`;
-  box.appendChild(d); if (stick) box.scrollTop = box.scrollHeight;
+  const raw = typeof payload === 'string' ? { text: payload } : payload;
+  const msg = sanitizeMsg({ id: raw.id || (id + '-' + Date.now()), ts: raw.ts || Date.now(), uid: m.uid || '', name: m.name,
+    av: (m.avatar && m.avatar.t !== 'photo') ? m.avatar : null, text: raw.text });
+  if (!msg || !storeMsg(msg)) return null;
+  const box = $('#msgs'), stick = nearBottom(box) || id === S.myId;
+  if (msg.ts < S.lastMsgTs) rebuildChat(); else renderMsg(msg);
+  if (stick) box.scrollTop = box.scrollHeight;
+  return msg;
 }
 function sys(text){
+  if (S.sysLines) S.sysLines.push({ ts: Date.now(), text });
   const box = $('#msgs'), stick = nearBottom(box);
-  const d = document.createElement('div'); d.className = 'sys'; d.textContent = text;
-  box.appendChild(d); if (stick) box.scrollTop = box.scrollHeight;
+  renderSysLine(text);
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- Notificações ---------- */
+function notify(title, body, tag){
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!document.hidden && document.hasFocus()) return;
+  try {
+    const n = new Notification(title, { body, tag: tag || title, icon: 'icon-192.png', badge: 'favicon-64.png' });
+    n.onclick = () => { window.focus(); n.close(); };
+  } catch {}
+}
+async function askNotifPermission(){
+  if (!('Notification' in window)) { toast('Este navegador não suporta notificações'); return false; }
+  if (Notification.permission === 'granted') return true;
+  if (Notification.permission === 'denied') { toast('Notificações bloqueadas: libere no cadeado ao lado do endereço do site'); return false; }
+  return (await Notification.requestPermission()) === 'granted';
 }
 
 /* =========================================================
@@ -1788,8 +1969,10 @@ function render(){
   vb.textContent = S.inVoice ? '📴 Sair da voz' : '🎙️ Entrar na voz';
   vb.className = 'wide ' + (S.inVoice ? '' : 'pri');
   $('#muteBtn').disabled = $('#deafBtn').disabled = !S.inVoice;
-  $('#muteBtn').textContent = S.muted ? 'Desmutar' : 'Mutar';
-  $('#muteBtn').className = S.muted ? 'off' : '';
+  $('#muteBtn').textContent = S.pttOn ? `Falar: ${S.keys.ptt || '—'}` : (S.muted ? 'Desmutar' : 'Mutar');
+  $('#muteBtn').className = S.pttOn ? '' : (S.muted ? 'off' : '');
+  $('#muteBtn').title = S.pttOn ? 'Apertar para falar ligado (com o Telão em foco)' : `Mutar (${S.keys.mute || 'sem atalho'})`;
+  $('#deafBtn').title = `Ensurdecer (${S.keys.deaf || 'sem atalho'})`;
   $('#deafBtn').textContent = S.deaf ? 'Ouvir' : 'Ensurdecer';
   $('#deafBtn').className = S.deaf ? 'off' : '';
   const sb = $('#shareBtn');
@@ -1834,6 +2017,9 @@ function loadPrefs(){
   S.layout = load('telao-layout') || 'grid';
   S.tileSize = +load('telao-size') || 380;
   S.theme = load('telao-theme') || 'runico';
+  Object.assign(S.keys, loadJson('telao-keys', {}) || {});
+  Object.assign(S.notif, loadJson('telao-notif', {}) || {});
+  S.pttOn = load('telao-ptt') === '1'; S.mediaKey = load('telao-mediakey') === '1';
   S.accent = safeColor(load('telao-accent'));
   if (load('telao-nochat') === '1') $('#app').classList.add('noChat');
   for (const [k, r] of Object.entries(CONFIG.RES)) $('#setRes').add(new Option(r.label, k));
@@ -1890,7 +2076,9 @@ function openSettings(focusSel){
   $('#setTheme').value = S.theme;
   $('#setAccent').value = S.accent || (getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#14b8a6');
   $('#avColor').value = (S.avatar && S.avatar.c) || '#14b8a6';
-  renderAvatarPrefs(); renderSrvPicker(); renderAdminBox(); updateQInfo(); fillMics(); renderVolList();
+  renderAvatarPrefs(); renderSrvPicker(); renderAdminBox(); updateQInfo(); fillMics(); renderVolList(); renderKeyPrefs();
+  $('#setPtt').checked = S.pttOn; $('#setMediaKey').checked = S.mediaKey;
+  $('#nVoice').checked = S.notif.voice; $('#nLive').checked = S.notif.live; $('#nMention').checked = S.notif.mention; $('#nMsg').checked = S.notif.msg;
   $('#settings').classList.remove('hidden');
   if (focusSel) { const el = $(focusSel); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }
 }
@@ -1917,6 +2105,11 @@ function renderAdminBox(){
   const lock = !canEdit();
   ['#setSrvName', '#saveSrvName', '#srvIconUpload', '#srvPackSel'].forEach(k => $(k).disabled = lock);
   $('#newCodeBtn').disabled = !adm;
+}
+function renderKeyPrefs(){
+  const L = { mute: 'Mutar / desmutar', deaf: 'Ensurdecer', share: 'Transmitir / parar', ptt: 'Tecla de apertar para falar' };
+  $('#keyPrefs').innerHTML = Object.entries(L).map(([k, l]) => `<div class="volRow"><span>${l}</span>
+    <button class="keyBtn ${capturingKey === k ? 'cap' : ''}" data-key="${k}">${capturingKey === k ? 'Pressione…' : esc(S.keys[k] || 'nenhum')}</button></div>`).join('');
 }
 function renderAvatarPrefs(){
   $('#avPreview').innerHTML = avatarHtml(S.avatar, S.name);
@@ -2030,8 +2223,8 @@ function wireUi(){
   $('#gameAskClose').onclick = () => $('#gameAsk').classList.add('hidden');
   // voz e tela
   $('#voiceBtn').onclick = () => S.inVoice ? leaveVoice() : joinVoice();
-  $('#muteBtn').onclick = () => { if (S.adminMuted && S.muted) return toast('Um admin silenciou você neste servidor'); S.muted = !S.muted; applyMute(); pushState(); };
-  $('#deafBtn').onclick = () => { S.deaf = !S.deaf; applyMute(); pushState(); };
+  $('#muteBtn').onclick = toggleMute;
+  $('#deafBtn').onclick = toggleDeaf;
   $('#shareBtn').onclick = () => S.screen ? stopShare() : startShare();
   $('#switchBtn').onclick = switchSource;
   $('#leaveBtn').onclick = leave;
@@ -2091,14 +2284,25 @@ function wireUi(){
   ['#setRes', '#setFps', '#setKbps'].forEach(k => $(k).onchange = applyQual);
   $('#setMic').onchange = () => { S.micId = $('#setMic').value; store('telao-mic', S.micId); replaceMic(); };
   $('#setSounds').onchange = () => { S.sounds = $('#setSounds').checked; store('telao-sounds', S.sounds ? '1' : '0'); };
+  $('#keyPrefs').onclick = e => { const b = e.target.closest('[data-key]'); if (!b) return; capturingKey = b.dataset.key; renderKeyPrefs(); };
+  $('#setPtt').onchange = () => { S.pttOn = $('#setPtt').checked; store('telao-ptt', S.pttOn ? '1' : '0'); if (S.pttOn && !S.keys.ptt) { S.keys.ptt = 'V'; store('telao-keys', JSON.stringify(S.keys)); renderKeyPrefs(); } S.pttHeld = false; applyMute(); pushState(); };
+  $('#setMediaKey').onchange = () => { S.mediaKey = $('#setMediaKey').checked; store('telao-mediakey', S.mediaKey ? '1' : '0'); updateMediaSession(); };
+  const notifBox = (id, key) => $(id).onchange = async () => {
+    if ($(id).checked && !(await askNotifPermission())) { $(id).checked = false; return; }
+    S.notif[key] = $(id).checked; store('telao-notif', JSON.stringify(S.notif));
+  };
+  notifBox('#nVoice', 'voice'); notifBox('#nLive', 'live'); notifBox('#nMention', 'mention'); notifBox('#nMsg', 'msg');
+  window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('keyup', onKeyUp, true);
   // chat
   $('#chatForm').onsubmit = e => {
     e.preventDefault();
     const t = $('#chatInput').value.trim().slice(0, 1000);
     if (!t) return;
     if (t.startsWith('/')) { $('#chatInput').value = ''; runCommand(t); return; }
-    broadcast({ t: 'chat', text: t });
-    addChat(S.myId, t);
+    const msg = { id: (S.uid || 'x').slice(0, 6) + '-' + Date.now().toString(36) + rnd4(), ts: Date.now(), text: t };
+    broadcast({ t: 'chat', ...msg });
+    addChat(S.myId, msg);
     $('#chatInput').value = '';
   };
 }

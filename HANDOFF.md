@@ -1,4 +1,4 @@
-# Telão — Handoff (atualizado em 18/12/2026, v11)
+# Telão — Handoff (atualizado em 18/12/2026, v12)
 
 Documento para retomar o projeto em qualquer sessão nova. Leia inteiro antes de mexer.
 
@@ -57,6 +57,13 @@ Fora do repo: `D:\Nova pasta\Diagnostico Rede\Diagnostico-Rede.bat` (diagnóstic
 - **Ícone do servidor:** `icon` pode ser emoji, `pack:<pacote>/<item>` (brasões e pacotes de avatar) ou `img:data:image/jpeg;base64,...` (upload 64 px, até ~14 KB). Servidores novos começam com `pack:brasoes/crown`.
 - **Marca nos ícones:** favicon e barra lateral usam `marca/emblema-*.png` (emblema com fundo transparente tirado do logo); `icon-192/512.png` são o emblema num bloco escuro arredondado com brilho violeta.
 
+## Chat, atalhos e notificações (v12)
+- **Histórico:** cada navegador guarda as últimas 200 mensagens por canal (`localStorage['telao-hist:<servidor>:<canal>']`, mensagem = `{id, ts, uid, name, av, text}`; foto não vai, só avatar de pacote/emoji). Quem entra no canal pede `histreq` ao primeiro que conectar e recebe `hist` (até 100 mensagens); junta sem repetir pelo `id`. Avisos do sistema não ficam salvos. `/limpar` apaga o histórico do canal em todos que estão online (quem estava offline mantém o seu e pode reenviar).
+- **Menções:** `@apelido` destaca a mensagem em dourado, toca o aviso e gera notificação.
+- **Atalhos** (só com o Telão em foco): `S.keys` = mutar Ctrl+Shift+M, ensurdecer Ctrl+Shift+D, transmitir Ctrl+Shift+S, apertar para falar V (configuráveis em ⚙️ › Atalhos; Backspace apaga, Esc cancela). Apertar para falar: microfone só abre enquanto a tecla está segurada; perder o foco solta.
+- **Fora do foco (jogando):** Media Session: `togglemicrophone` e `hangup` (botões que o Chrome mostra na janela flutuante ⧉) e, se ativado, a tecla ⏯ do teclado (`play`/`pause`) alterna o microfone; para isso toca um áudio silencioso enquanto a pessoa está na voz, o que pode tirar a tecla do Spotify/YouTube.
+- **Notificações do Windows** (Notification API, só quando o Telão está em segundo plano): entrou na voz do meu canal, começou a transmitir (qualquer canal, via porteiro), menção, e opcionalmente toda mensagem. Preferências em `telao-notif`.
+
 ## Regras ao alterar
 1. **Sempre aumentar `APP_VERSION`** a cada publicação e avisar a turma para dar **Ctrl+F5 juntos**.
 2. Mudou o protocolo de forma incompatível? Troque também `CONFIG.ID_PREFIX` (ex.: `telao-v8-`), senão versões diferentes se misturam.
@@ -79,7 +86,6 @@ Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apo
 - Conta Metered estava no plano Trial de 500 MB: trocar para **Free 20 GB** (Select Plan no card Free).
 
 ## Ideias para depois (backlog)
-- Histórico do chat (hoje some ao trocar de canal ou recarregar).
 - Fotos de avatar visíveis também para quem está em outros canais (hoje só no canal atual; pacotes e emojis já aparecem).
 - Detectar o jogo de verdade exige app desktop (Electron/Tauri) lendo o processo; o navegador não permite.
 - Permissões (dono/moderador), senha no servidor.
