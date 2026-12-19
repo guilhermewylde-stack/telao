@@ -93,3 +93,11 @@ Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apo
 - Servidor PeerJS próprio (Render/Fly) se o `0.peerjs.com` ficar instável.
 - SFU (servidor de mídia) se o grupo crescer e muitos assistirem a mesma pessoa em alta qualidade.
 - App desktop (Electron) para detectar o jogo pelo processo, mesmo transmitindo a tela inteira.
+
+
+## v13 — Mudança de endereço (Vercel)
+- `CONFIG.NEW_HOME`: vazio = nada muda. Preenchido (ex.: `https://xxx.vercel.app/`), quem abrir o endereço **github.io** é redirecionado para lá levando todos os `telao*` do localStorage, compactados (gzip + base64url), em `#import=...`. O convite `#s=...` é preservado.
+- No destino, `maybeImportFromHash()` grava os dados (mescla: servidores por `ts` maior, histórico por `id`), limpa o hash e segue o boot normal.
+- Configurações → "Meus dados": baixar/restaurar cópia em JSON (contém a chave de dono/admin).
+- `vercel.json`: HTML e manifest com `no-cache` (atualização chega sem Ctrl+F5); avatares e marca com cache de 7 dias.
+- O GitHub Pages continua no ar só como ponte de redirecionamento.

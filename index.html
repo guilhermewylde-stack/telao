@@ -369,6 +369,11 @@
         <div class="tip">“Trocar código” leva todos que estão online para o código novo. Quem só tiver o link antigo não entra mais.</div>
       </section>
       <section>
+        <h4>Meus dados</h4>
+        <div class="row"><button id="exportData">⬇ Baixar cópia</button><button id="importDataBtn">⬆ Restaurar cópia</button></div>
+        <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        <div class="tip">Servidores, sua identidade (cargo de dono/admin), histórico e preferências ficam só neste navegador. Baixe uma cópia para levar a outro PC ou navegador.</div>
+
         <h4>Aparência</h4>
         <label for="setTheme">Tema</label>
         <select id="setTheme">
@@ -454,10 +459,12 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 12;   // aumente a cada atualização publicada
+const APP_VERSION = 13;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
+  // Endereço oficial novo. Quando preenchido, quem abrir o endereço antigo (github.io) é levado para cá com os dados.
+  NEW_HOME: '',
   // TURN gratuito (Open Relay / Metered)
   TURN_CREDENTIALS_URL: 'https://meutelao.metered.live/api/v1/turn/credentials?apiKey=fb0a5c19b3de810b25b8c7803ccb1b51a0a8',
   PEER_OPTIONS: {
@@ -771,7 +778,68 @@ function srvIconHtml(srv, cls = ''){
 /* =========================================================
    INÍCIO
    ========================================================= */
+/* ---------- Mudança de endereço: levar os dados do navegador ---------- */
+const b64url = buf => b64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64url = s => unb64(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+function collectData(){
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('telao')) data[k] = localStorage.getItem(k); }
+  return { app: 'telao', v: 1, at: Date.now(), from: location.origin, data };
+}
+async function packData(){
+  const json = JSON.stringify(collectData());
+  if ('CompressionStream' in window) {
+    const buf = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    return 'z' + b64url(buf);
+  }
+  return 'j' + b64url(new TextEncoder().encode(json));
+}
+async function unpackData(str){
+  const bytes = unb64url(str.slice(1));
+  const json = str[0] === 'z' ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(bytes);
+  return JSON.parse(json);
+}
+// Junta com o que já existe aqui: identidade e preferências vêm do antigo; servidores e histórico se somam
+function importData(obj){
+  if (!obj || obj.app !== 'telao' || typeof obj.data !== 'object') throw new Error('arquivo inválido');
+  for (const [k, v] of Object.entries(obj.data)) {
+    if (!k.startsWith('telao') || typeof v !== 'string') continue;
+    const cur = localStorage.getItem(k);
+    try {
+      if (k === 'telao-servers' && cur) {
+        const map = new Map(); for (const s of [...JSON.parse(cur), ...JSON.parse(v)]) { const o = map.get(s.code); if (!o || (+s.ts || 0) > (+o.ts || 0)) map.set(s.code, s); }
+        localStorage.setItem(k, JSON.stringify([...map.values()])); continue;
+      }
+      if (k.startsWith('telao-hist:') && cur) {
+        const map = new Map(); for (const m of [...JSON.parse(cur), ...JSON.parse(v)]) if (m && m.id) map.set(m.id, m);
+        localStorage.setItem(k, JSON.stringify([...map.values()].sort((a, b) => a.ts - b.ts).slice(-200))); continue;
+      }
+      if (k === 'telao-splash') continue;
+      localStorage.setItem(k, v);
+    } catch { if (cur == null) localStorage.setItem(k, v); }
+  }
+}
+async function maybeMoveHome(){
+  if (!CONFIG.NEW_HOME) return false;
+  let target; try { target = new URL(CONFIG.NEW_HOME); } catch { return false; }
+  if (target.origin === location.origin || !location.hostname.endsWith('github.io')) return false;
+  document.body.innerHTML = '<div style="height:100vh;display:flex;align-items:center;justify-content:center;font:16px Segoe UI,sans-serif;color:#ebe8e1;background:#0b0c12;text-align:center;padding:20px">O Telão mudou de endereço.<br>Levando seus servidores e configurações para <b style="color:#8b7cf6">&nbsp;' + target.host + '</b>…</div>';
+  let pk = ''; try { pk = await packData(); } catch {}
+  const h = location.hash.slice(1);
+  const hash = (h && h.includes('=') ? h + '&' : '') + (pk ? 'import=' + pk : '');
+  location.replace(target.origin + target.pathname.replace(/\/?$/, '/') + (hash ? '#' + hash : ''));
+  return true;
+}
+async function maybeImportFromHash(){
+  const h = location.hash.slice(1); if (!h.includes('import=')) return;
+  const hp = new URLSearchParams(h); const imp = hp.get('import'); hp.delete('import');
+  history.replaceState(null, '', location.pathname + location.search + (hp.toString() ? '#' + hp.toString() : ''));
+  try { importData(await unpackData(imp)); S._imported = true; } catch (e) { console.warn('importar', e); }
+}
+
 async function boot(){
+  if (await maybeMoveHome()) return;
+  await maybeImportFromHash();
   document.title = CONFIG.APP_NAME;
   try { await loadIdentity(); } catch (e) { console.warn('identidade', e); }
   loadPrefs(); applyTheme();
@@ -791,6 +859,7 @@ async function boot(){
 
   if (target && S.name && !target.invite) enterServer(target.srv, target.ch);
   else showJoin(target);
+  if (S._imported) setTimeout(() => toast('Seus dados vieram junto para o endereço novo ✓'), 1500);
 }
 
 // Abertura: logo animado uma vez por sessão, aparecendo e sumindo no centro
@@ -2283,6 +2352,18 @@ function wireUi(){
   $('#resetAccent').onclick = () => { S.accent = ''; store('telao-accent', ''); applyTheme(); $('#setAccent').value = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); };
   ['#setRes', '#setFps', '#setKbps'].forEach(k => $(k).onchange = applyQual);
   $('#setMic').onchange = () => { S.micId = $('#setMic').value; store('telao-mic', S.micId); replaceMic(); };
+  $('#exportData').onclick = () => {
+    const blob = new Blob([JSON.stringify(collectData(), null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'telao-meus-dados.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Cópia baixada. Guarde com cuidado: ela contém sua chave de dono/admin.');
+  };
+  $('#importDataBtn').onclick = () => $('#importFile').click();
+  $('#importFile').onchange = async () => {
+    const f = $('#importFile').files[0]; $('#importFile').value = ''; if (!f) return;
+    try { importData(JSON.parse(await f.text())); if (confirm('Dados restaurados. Recarregar o Telão agora?')) location.reload(); }
+    catch { toast('Esse arquivo não é uma cópia válida do Telão'); }
+  };
   $('#setSounds').onchange = () => { S.sounds = $('#setSounds').checked; store('telao-sounds', S.sounds ? '1' : '0'); };
   $('#keyPrefs').onclick = e => { const b = e.target.closest('[data-key]'); if (!b) return; capturingKey = b.dataset.key; renderKeyPrefs(); };
   $('#setPtt').onchange = () => { S.pttOn = $('#setPtt').checked; store('telao-ptt', S.pttOn ? '1' : '0'); if (S.pttOn && !S.keys.ptt) { S.keys.ptt = 'V'; store('telao-keys', JSON.stringify(S.keys)); renderKeyPrefs(); } S.pttHeld = false; applyMute(); pushState(); };
