@@ -16,6 +16,8 @@ Transmissão de tela de jogos, voz e chat para o grupo de amigos, direto no nave
 - **Assistir:** quando alguém está AO VIVO, clique em “Assistir”. Dá para assistir vários, organizar em Grade ou Destaque, arrastar pelo nome, tela cheia (dois cliques) e janela flutuante (⧉).
 - **Chat:** cole, arraste ou use 🖼️ para mandar imagem. Passe o mouse na mensagem (no celular, toque nela) para reagir, responder, editar ou apagar. A bolinha no canal indica mensagem não lida.
 - **Volume:** ⚙️ › Áudio ajusta cada pessoa até 200% e escolhe a saída de som.
+- **Travando?** Clique em 📊 no vídeo para ver a causa e baixar a qualidade.
+- **Microfone:** ⚙️ › Áudio tem teste de microfone, sensibilidade (corta ruído) e quanto o jogo abaixa quando alguém fala.
 - **Perfil:** clique no seu nome lá embaixo para trocar apelido, foto ou emoji e o jogo que está jogando.
 - **Aparência:** ⚙️ › Aparência para trocar o tema e a cor.
 - **Instalar como app:** no Chrome, menu ⋮ › Transmitir, salvar e compartilhar › Instalar página como app.

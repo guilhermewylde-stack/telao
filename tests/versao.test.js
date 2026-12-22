@@ -35,6 +35,7 @@ test('identidade precisa de prova; atualizar volta para a voz; codec e limite de
   // codec: usa o escolhido; limite de upload divide
   await until(a, () => S.members.size === 2);
   await a.evaluate(() => { S.codec = 'vp9'; S.upMbps = 5; });
+  await b.evaluate(() => { S.adapt = false; });
   await fakeShare(a); await b.click('#liveStrip [data-watch]');
   await until(a, () => S.encInfo.startsWith('VP9'));
   await until(a, () => { const c = [...S.screenCalls.values()][0]; const s = c.peerConnection.getSenders().find(s => s.track.kind === 'video'); return s.getParameters().encodings[0].maxBitrate === 4500000; });

@@ -139,4 +139,14 @@ Até isso ser feito, `api/turn` responde 503 e o app usa o endereço direto, com
 - **Imagens**: reduzidas antes de enviar (até 1600 px), guardadas no IndexedDB `telao-img` (300 mais novas), conferidas pelo SHA-256 (`h`). Quem não tem pede às pessoas do canal. Não entram na cópia de "Meus dados".
 - **Não lidas**: o `list` leva `lm` (hora da última mensagem do canal), o porteiro repassa e `telao-read:<servidor>` guarda até onde li. Limitação: só acende se houver alguém online naquele canal. No canal atual, `S.unseen` conta o que chegou com o chat fora da vista (título e botão 💬).
 - **Voz**: volume por pessoa até 200% (`telao-vols`, por uid; acima de 100% passa por um GainNode) e escolha da saída de som (`telao-out`, `setSinkId`).
-- Limitação conhecida: o histórico recebido de outra pessoa (`hist`) não é assinado, então um cliente adulterado poderia forjar mensagens antigas.
+- O histórico recebido de outra pessoa passou a ser conferido na v19 (mensagens assinadas).
+
+## v19 — Voz, qualidade por espectador e mensagens assinadas
+- **Mensagens assinadas**: `k` (chave pública "x.y") e `s` (assinatura de `msgBody`: servidor, canal, id, hora, autor, nome, texto, imagem, resposta, edição). Apagada = `db`, `ds`, `da` (quem apagou, assinatura, hora), pelo autor ou por admin atual. `edit` e `del` levam a mensagem inteira em `m`. Avatar e **reações não são assinados**.
+- Assinatura inválida é descartada. Mensagem sem assinatura vinda do `hist` (anterior à v19) entra com `nv` e o aviso "não verificada", e nunca altera o que já existe. Tudo passa pela fila `queued()` para manter a ordem.
+- Mudou algo em `msgBody`/`sanitizeMsg`? As assinaturas antigas deixam de conferir: acrescente um campo de versão em vez de alterar os atuais.
+- Edição e exclusão feitas por quem ainda está na v18 são ignoradas pela v19. A prova de identidade agora vale para qualquer versão.
+- **Qualidade por espectador**: quem assiste manda `want {h}` (altura em pixels do vídeo na tela; 0 = máxima; 180 com o Telão escondido); quem transmite aplica `scaleResolutionDownBy` em passos (`STEPS`) e reduz a taxa. `shareUpload()` dá a sobra do limite de upload a quem precisa. Desliga em ⚙️ › Transmissão (`telao-adapt`).
+- **Painel 📊**: `sampleCall()` mede, `verdictOut`/`verdictIn` dizem a causa e `diagFix` age. Quem transmite avisa os espectadores com `lim {r: cpu|bandwidth}`.
+- **Jogo mais baixo quando alguém fala**: `duckTick()`, intensidade em `telao-duck` (padrão Médio = 45%).
+- **Microfone**: `openMic()`; com sensibilidade (`telao-gate`, em dB; -60 = desligada, o padrão) o som passa por um AudioWorklet com 30 ms de antecipação para não cortar o começo da fala. Teste de microfone em ⚙️ › Áudio.

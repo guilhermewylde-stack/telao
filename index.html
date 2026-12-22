@@ -172,6 +172,12 @@
   .tile .bar .who{flex:1;font-weight:600;text-shadow:0 1px 2px #000;cursor:grab;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tile .bar button{background:rgba(255,255,255,.14);padding:5px 9px;color:#fff}
   .tile .bar input[type=range]{width:90px;padding:0}
+  .tile .diag{position:absolute;left:8px;top:8px;max-width:calc(100% - 16px);background:rgba(0,0,0,.78);color:#ddd;border-radius:10px;padding:8px 10px;font-size:12px;z-index:1}
+  .tile .diag .dv{font-weight:600;font-size:13px;color:#fff;margin-bottom:3px}
+  .tile .diag .dv::before{content:'●';margin-right:6px;color:#22c55e}
+  .tile .diag .dv.y::before{color:#eab308}
+  .tile .diag .dv.r::before{color:#ef4444}
+  .tile .diag button{margin-top:6px;padding:5px 10px;background:var(--acc);color:var(--accTxt)}
   .tile .wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa}
   .tile:fullscreen{border-radius:0;border:0}
   .empty{color:var(--mut);text-align:center;padding:60px 20px}
@@ -195,6 +201,7 @@
   .msg .acts button:hover{color:var(--txt);background:var(--panel)}
   .msg:hover .acts,.msg:focus-within .acts,.msg.sel .acts{display:flex}
   .msg .quote{display:block;width:100%;text-align:left;background:none;border-left:2px solid var(--acc);border-radius:0;padding:0 0 0 7px;margin:2px 0;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .msg .nv{border-bottom:1px dotted var(--mut);cursor:help;font-size:11px}
   .msg .gone{color:var(--mut);font-style:italic}
   .msg .pic{display:block;max-width:100%;max-height:260px;height:auto;border-radius:10px;margin-top:4px;cursor:zoom-in;background:var(--panel)}
   .msg .picWait{display:flex;align-items:center;justify-content:center;height:90px;border-radius:10px;margin-top:4px;background:var(--panel);color:var(--mut);font-size:12px}
@@ -250,6 +257,10 @@
   .packPicker button{width:44px;height:44px;padding:0;border-radius:50%;background-size:cover;background-position:center;background-color:var(--panel2)}
   .avRow{display:flex;align-items:center;gap:12px}
   .avRow .avatar{width:64px;height:64px;font-size:30px}
+  .micBar{position:relative;flex:1;height:12px;border-radius:6px;background:var(--panel2);overflow:hidden}
+  .micBar i{display:block;height:100%;width:0;background:var(--mut)}
+  .micBar i.open{background:#22c55e}
+  .micBar b{position:absolute;top:0;bottom:0;width:2px;background:var(--warn)}
   .volRow{display:flex;align-items:center;gap:8px;margin:6px 0}
   .volRow span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .volRow input{width:120px;padding:0}
@@ -282,6 +293,7 @@
     .toolbar label.inline,#chatToggle{display:none}
     #stage{padding:8px}
     #tiles.spot{grid-template-columns:1fr}
+    .tile .bar [data-act=pin]{display:none}
     #tiles.spot .tile,#tiles.spot .tile.pinned{grid-column:1;grid-row:auto}
     #tiles.spot .tile.pinned{order:-1!important}
     input,select{font-size:16px}
@@ -473,10 +485,18 @@
         <label for="setCodec">Codificação do vídeo</label>
         <select id="setCodec"><option value="auto">Automático (H.264 se a placa de vídeo ajudar)</option><option value="h264">H.264</option><option value="vp9">VP9 (mais nítido, usa mais processador)</option><option value="av1">AV1 (o mais pesado sem placa recente)</option><option value="vp8">VP8 (mais compatível)</option></select>
         <div class="tip" id="qInfo"></div>
+        <label class="chk"><input type="checkbox" id="setAdapt"> Ao assistir, receber a qualidade certa para o tamanho do vídeo (poupa a internet de quem transmite)</label>
 
         <h4>Áudio</h4>
         <label for="setMic">Microfone</label>
         <select id="setMic"><option value="">Padrão do sistema</option></select>
+        <div class="row" style="margin-top:8px;align-items:center"><button id="micTestBtn">🎤 Testar microfone</button><div class="micBar" aria-hidden="true"><i id="micLevel"></i><b id="micMark"></b></div></div>
+        <div class="tip" id="micTestTip" role="status"></div>
+        <label for="setGate">Sensibilidade: <span id="gateTxt" style="text-transform:none"></span></label>
+        <input type="range" id="setGate" min="-60" max="-15" step="1" style="width:100%;padding:0">
+        <div class="tip">Corta teclado e ventilador: o microfone só abre acima da marca. Teste e deixe a marca logo abaixo do nível da sua voz. Tudo à esquerda = desligada.</div>
+        <label for="setDuck">Baixar o som do jogo quando alguém fala</label>
+        <select id="setDuck"><option value="1">Não baixar</option><option value="0.7">Um pouco</option><option value="0.45">Médio</option><option value="0.2">Bastante</option></select>
         <div id="outWrap"><label for="setOut">Saída de som (voz e transmissões)</label>
         <select id="setOut"><option value="">Padrão do sistema</option></select></div>
         <label class="chk"><input type="checkbox" id="setSounds"> Sons de entrada, saída e mensagens</label>
@@ -524,6 +544,8 @@
       <li><b>Jogo:</b> o ícone do jogo vem do site oficial de cada um. Ao transmitir, o Telão pergunta o que você está jogando (os últimos ficam a um clique). Para trocar, clique no jogo embaixo do seu nome.</li>
       <li><b>Chat:</b> as mensagens ficam salvas por canal; quem chega recebe o histórico de quem já está lá. Escreva <b>@apelido</b> para chamar alguém (a mensagem fica destacada e gera notificação).</li>
       <li><b>Imagens, respostas e edição:</b> cole, arraste ou use 🖼️ para mandar imagem. Passe o mouse na mensagem (no celular, toque nela) para reagir, responder, editar ou apagar. Seta para cima edita sua última mensagem.</li>
+      <li><b>Travando?</b> Clique em 📊 no vídeo: o Telão diz se é o computador, a internet ou a conexão e oferece baixar a qualidade.</li>
+      <li><b>Microfone:</b> em ⚙️ › Áudio dá para se ouvir antes de entrar na voz, cortar ruído com a sensibilidade e escolher quanto o jogo abaixa quando alguém fala.</li>
       <li><b>Bolinha no canal:</b> tem mensagem que você ainda não leu.</li>
       <li><b>Celular:</b> dá para assistir, conversar e entrar na voz; transmitir a tela só no computador.</li>
       <li><b>Atalhos:</b> Ctrl+Shift+M muta, Ctrl+Shift+D ensurdece, Ctrl+Shift+S transmite (dá para trocar em ⚙️). Apertar para falar e a tecla ⏯ também estão lá.</li>
@@ -547,7 +569,7 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 18;   // aumente a cada atualização publicada
+const APP_VERSION = 19;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
@@ -625,7 +647,7 @@ const S = {
   conns: new Map(), lastSeen: new Map(),
   known: new Map(),     // servidor inteiro (via porteiro): id -> {name, ch, live, game}
   pending: new Map(), tries: new Map(), netq: new Map(), typing: new Map(),
-  mic: null, outId: '', inVoice: false, muted: false, deaf: false, voiceCalls: new Map(), audioEls: new Map(), vol: new Map(),
+  mic: null, gate: -60, duck: .45, adapt: true, wants: new Map(), outId: '', inVoice: false, muted: false, deaf: false, voiceCalls: new Map(), audioEls: new Map(), vol: new Map(),
   screen: null, screenQ: null, screenCalls: new Map(), watching: new Map(),
   qual: { res: '720', fps: 60, kbps: 0 }, codec: 'auto', vcodec: '', upMbps: 0, encInfo: '', micId: '', sounds: true,
   layout: 'grid', tileSize: 380, pinned: null, orderSeq: 0, dragId: null,
@@ -642,7 +664,9 @@ const S = {
    UTILITÁRIOS
    ========================================================= */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const clean = s => String(s || 'Jogador').trim().slice(0, 24) || 'Jogador';
+// Corta sem deixar meio emoji no fim (quebraria a assinatura ao viajar pela rede)
+const cut = (s, n) => String(s).slice(0, n).replace(/[\uD800-\uDBFF]$/, '');
+const clean = s => cut(String(s || 'Jogador').trim(), 24).trim() || 'Jogador';
 function slug(s){
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -715,8 +739,8 @@ async function signObj(o){ return b64(await crypto.subtle.sign(SIGALG, S.key.pri
 async function verifyObj(o, sig, jwk){
   try {
     jwk = cleanJwk(jwk); if (!jwk || typeof sig !== 'string') return false;
-    let k = pubCache.get(jwk.x);
-    if (!k) { k = await crypto.subtle.importKey('jwk', jwk, ECDSA, false, ['verify']); pubCache.set(jwk.x, k); }
+    const ck = jwk.x + '.' + jwk.y; let k = pubCache.get(ck);
+    if (!k) { k = await crypto.subtle.importKey('jwk', jwk, ECDSA, false, ['verify']); pubCache.set(ck, k); }
     return await crypto.subtle.verify(SIGALG, k, unb64(sig), new TextEncoder().encode(stable(o)));
   } catch { return false; }
 }
@@ -1167,6 +1191,7 @@ async function start(){
   setInterval(checkVersion, 15 * 60e3); checkVersion();
   setInterval(() => { healVoice(); healStreams(); }, 2000);
   setInterval(meterTick, 120);
+  setInterval(diagTick, 2000);
 }
 
 /* =========================================================
@@ -1588,9 +1613,9 @@ function onData(id, d, conn){
       if (m && m.name !== name) sys(`${m.name} agora se chama ${name}`);
       S.members.set(id, { name, v: +d.v || 0, avatar: sanitizeAvatar(d.avatar), game: String(d.game || '').slice(0, 40),
         voice: !!d.voice, live: !!d.live, muted: !!d.muted, q: String(d.q || ''), uid: m ? m.uid : '' });
-      // Da v17 em diante a prova é obrigatória; versões antigas ainda entram, mas sem etiqueta de cargo
+      // Sem prova de que a chave é dela, a pessoa entra sem identidade (não edita, não reage, não tem cargo)
       Promise.all([uidOf(d.pub), checkProof(id, d.pub, d.pf)]).then(([u, pu]) => {
-        const mm = S.members.get(id); if (!mm || !u || u !== d.uid || (mm.v >= 17 && pu !== u)) return;
+        const mm = S.members.get(id); if (!mm || !u || u !== d.uid || pu !== u) return;
         mm.uid = u;
         cachePhoto(u, mm.avatar); applyVol(id);
         if (S.server.bans.some(b => b.u === u)) { removeMember(id); return; }
@@ -1620,28 +1645,32 @@ function onData(id, d, conn){
     case 'chat': {
       if (!m || typeof d.text !== 'string') break;
       S.typing.delete(id); renderTyping();
-      const msg = addChat(id, d); if (!msg) break;
-      if (msg.img && d.data) receiveImg(msg.img.h, d.data);
-      if (!chatVisible()) { S.unseen++; updUnseen(); }
-      const rx = mentionRx();
-      if (rx && rx.test(msg.text)) { beep('msg'); if (S.notif.mention) notify(`${msg.name} mencionou você`, msgPreview(msg).slice(0, 120), 'mention'); }
-      else { if (document.hidden) beep('msg'); if (S.notif.msg) notify(`${msg.name} em #${chName(S.ch)}`, msgPreview(msg).slice(0, 120), 'msg-' + S.ch); }
+      const ch = S.ch;
+      queued(ch, async () => {
+        const msg = await liveMsg(id, d, ch); if (!msg) return;
+        if (msg.img && d.data) receiveImg(msg.img.h, d.data);
+        if (!chatVisible()) { S.unseen++; updUnseen(); }
+        const rx = mentionRx();
+        if (rx && rx.test(msg.text)) { beep('msg'); if (S.notif.mention) notify(`${msg.name} mencionou você`, msgPreview(msg).slice(0, 120), 'mention'); }
+        else { if (document.hidden) beep('msg'); if (S.notif.msg) notify(`${msg.name} em #${chName(ch)}`, msgPreview(msg).slice(0, 120), 'msg-' + ch); }
+      });
       break;
     }
     case 'histreq':
       try { conn.send({ t: 'hist', ch: S.ch, list: loadHist().filter(x => x.ts > (+d.since || 0)).slice(-100) }); } catch {}
       break;
-    case 'hist': if (slug(d.ch) === S.ch) mergeHist(d.list); break;
+    case 'hist': if (slug(d.ch) === S.ch) { const ch = S.ch; queued(ch, () => mergeHist(d.list, ch)); } break;
     case 'react': if (m && m.uid && typeof d.mid === 'string') applyReact(d.mid.slice(0, 40), String(d.e), m.uid, !!d.on); break;
-    case 'edit': if (m && m.uid && typeof d.mid === 'string') changeMsg(d.mid, m.uid, { text: d.text, ts: +d.ts || Date.now() }); break;
-    case 'del': if (m && m.uid && typeof d.mid === 'string') changeMsg(d.mid, m.uid, { del: 1 }, isAdminUid(m.uid) && isProved(id, m.uid)); break;
+    case 'edit': case 'del': if (m && d.m) { const ch = S.ch; queued(ch, () => receiveChange(d.m, ch)); } break;
     case 'imgreq': if (loadHist().some(x => x.img && x.img.h === d.h)) imgGet(d.h).then(x => { if (x) try { conn.send({ t: 'img', h: d.h, data: x }); } catch {} }); break;
     case 'img': receiveImg(d.h, d.data); break;
     case 'typing': if (m) { S.typing.set(id, Date.now()); renderTyping(); } break;
     case 'cfg': adoptCfg(d.cfg); break;
     case 'admin': handleAdmin(d); break;
-    case 'watch':   if (S.screen) sendScreenTo(id); break;
-    case 'unwatch': closeScreenCall(id); break;
+    case 'watch':   if (d.h != null) S.wants.set(id, Math.max(0, Math.min(4320, +d.h || 0))); if (S.screen) sendScreenTo(id); break;
+    case 'unwatch': closeScreenCall(id); S.wants.delete(id); break;
+    case 'want':    if (m) setWant(id, d.h); break;
+    case 'lim':     { const w = S.watching.get(id); if (w) w.lim = d.r === 'cpu' || d.r === 'bandwidth' ? d.r : ''; break; }
     case 'bye':     removeMember(id, true); break;
   }
 }
@@ -1654,7 +1683,7 @@ function removeMember(id, bye){
   const c = S.conns.get(id);
   S.conns.delete(id); S.lastSeen.delete(id);
   try { c && c.close(); } catch {}
-  closeVoice(id); closeScreenCall(id); stopWatching(id, false);
+  closeVoice(id); closeScreenCall(id); stopWatching(id, false); S.wants.delete(id); limSent.delete(id);
   if (m) { S.members.delete(id); sys(`${m.name} saiu do canal`); beep('leave'); }
   render();
 }
@@ -1694,6 +1723,77 @@ function heartbeat(){
 function micConstraints(){
   return { deviceId: S.micId ? { ideal: S.micId } : undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 }
+/* ---------- Sensibilidade do microfone ----------
+   Com sensibilidade ligada, o som passa por um AudioWorklet (thread de áudio: não atrasa com o Telão em segundo plano)
+   que só abre acima do limite. Desligada, o microfone vai direto, como sempre foi. */
+const GATE_OFF = -60;
+const GATE_SRC = `registerProcessor('telao-gate', class extends AudioWorkletProcessor {
+  constructor(o){ super(); this.db = o.processorOptions.db; this.g = 0; this.hold = 0; this.buf = new Float32Array(Math.round(sampleRate * .03)); this.i = 0;
+    this.port.onmessage = e => { this.db = e.data; }; }
+  process(inp, out){
+    const x = inp[0][0], y = out[0][0]; if (!y) return true; if (!x) { y.fill(0); return true; }
+    let s = 0; for (let k = 0; k < x.length; k++) s += x[k] * x[k];
+    const db = 10 * Math.log10(s / x.length + 1e-10);
+    if (db > this.db) this.hold = sampleRate * .35; else this.hold -= x.length;
+    const to = this.hold > 0 ? 1 : 0, step = to ? 1 / (sampleRate * .01) : 1 / (sampleRate * .08);
+    for (let k = 0; k < x.length; k++) {
+      this.g = to > this.g ? Math.min(1, this.g + step) : Math.max(to, this.g - step);
+      y[k] = this.buf[this.i] * this.g; this.buf[this.i] = x[k]; this.i = (this.i + 1) % this.buf.length;
+    }
+    return true;
+  }
+});`;
+let gateReady = null;
+async function openMic(){
+  const raw = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(), video: false });
+  if (!(S.gate > GATE_OFF)) return raw;
+  try {
+    const ctx = audioCtx(); if (!ctx || !ctx.audioWorklet) return raw;
+    if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(ok => setTimeout(ok, 500))]);
+    if (ctx.state !== 'running') return raw;   // sem clique na página o filtro ficaria mudo: melhor sem filtro
+    if (!gateReady) { const u = URL.createObjectURL(new Blob([GATE_SRC], { type: 'text/javascript' })); gateReady = ctx.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); gateReady.catch(() => { gateReady = null; }); }
+    await gateReady;
+    const src = ctx.createMediaStreamSource(raw), out = ctx.createMediaStreamDestination();
+    const node = new AudioWorkletNode(ctx, 'telao-gate', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit', processorOptions: { db: S.gate } });
+    src.connect(node).connect(out);
+    out.stream._gate = { raw, src, node }; return out.stream;
+  } catch (e) { console.warn('sensibilidade', e); return raw; }
+}
+function closeMic(st){
+  if (!st) return;
+  st.getTracks().forEach(t => t.stop());
+  if (st._gate) { st._gate.raw.getTracks().forEach(t => t.stop()); try { st._gate.src.disconnect(); st._gate.node.disconnect(); } catch {} }
+}
+function setGate(db){
+  const was = S.gate > GATE_OFF; S.gate = db; store('telao-gate', db);
+  const on = db > GATE_OFF;
+  for (const st of [S.mic, micTest && micTest.st]) if (st && st._gate && on) st._gate.node.port.postMessage(db);
+  if (was !== on) { replaceMic(true); if (micTest) startMicTest(); }
+}
+/* Teste de microfone: você se ouve e vê o nível, sem ninguém mais ouvir */
+let micTest = null, micTestN = 0;
+function stopMicTest(){
+  micTestN++;
+  if (micTest) { clearInterval(micTest.iv); closeMic(micTest.st); micTest.el.srcObject = null; try { micTest.src.disconnect(); } catch {} micTest = null; }
+  $('#micTestBtn').textContent = '🎤 Testar microfone'; $('#micLevel').style.width = '0'; $('#micTestTip').textContent = '';
+}
+async function startMicTest(){
+  stopMicTest(); const n = micTestN;
+  let st; try { st = await openMic(); } catch (e) { alert('Não consegui acessar o microfone: ' + e.message); return; }
+  if (n !== micTestN || $('#settings').classList.contains('hidden')) { closeMic(st); return; }
+  const ctx = audioCtx(), el = new Audio(); el.srcObject = st; setSink(el); el.play().catch(() => {});
+  const src = ctx.createMediaStreamSource(st._gate ? st._gate.raw : st), an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an);
+  const buf = new Float32Array(an.fftSize); let peak = GATE_OFF, t0 = Date.now();
+  const iv = setInterval(() => {
+    an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v;
+    const db = 10 * Math.log10(s / buf.length + 1e-10); peak = Math.max(peak, db);
+    $('#micLevel').style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%';
+    $('#micLevel').classList.toggle('open', !(S.gate > GATE_OFF) || db > S.gate);
+    $('#micTestTip').textContent = Date.now() - t0 > 4000 && peak < -50 ? 'Quase nenhum som chegando: confira se é o microfone certo ou se ele está mudo no Windows.' : 'Fale normalmente. Você está se ouvindo (use fone); mais ninguém ouve.';
+  }, 60);
+  micTest = { st, el, src, iv }; $('#micTestBtn').textContent = '⏹ Parar teste'; fillMics();
+}
+function showGate(){ const on = S.gate > GATE_OFF; $('#gateTxt').textContent = on ? `abre acima de ${S.gate} dB` : 'desligada (sempre aberto)'; $('#micMark').style.left = (S.gate + 60) / 60 * 100 + '%'; $('#micMark').classList.toggle('hidden', !on); }
 let joiningVoice = false;
 // keep = {muted, deaf}: mantém o estado ao trocar de canal
 /* ---------- Volume por pessoa (salvo) e saída de som ---------- */
@@ -1727,10 +1827,10 @@ function applyOutput(){
 async function joinVoice(keep){
   if (S.inVoice || joiningVoice) return;
   joiningVoice = true;
-  try { S.mic = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(), video: false }); fillMics(); }
+  try { S.mic = await openMic(); fillMics(); }
   catch (e) { alert('Não consegui acessar o microfone: ' + e.message); return; }
   finally { joiningVoice = false; }
-  if (S.leaving) { S.mic.getTracks().forEach(t => t.stop()); S.mic = null; return; }
+  if (S.leaving) { closeMic(S.mic); S.mic = null; return; }
   S.inVoice = true;
   if (keep) { S.muted = !!keep.muted; S.deaf = !!keep.deaf; }
   if (S.adminMuted) S.muted = true;
@@ -1742,7 +1842,7 @@ async function joinVoice(keep){
 function leaveVoice(quiet){
   for (const id of [...S.voiceCalls.keys()]) closeVoice(id);
   for (const id of [...S.audioEls.keys()]) closeVoice(id);
-  if (S.mic) S.mic.getTracks().forEach(t => t.stop());
+  closeMic(S.mic);
   unwatchLevel(S.myId);
   S.mic = null; S.inVoice = false; S.muted = false; S.deaf = false; S.pttHeld = false;
   updateMediaSession();
@@ -1878,12 +1978,23 @@ function unwatchLevel(id){
   const el = document.querySelector(`.member[data-id="${CSS.escape(id || '')}"]`);
   if (el) el.classList.remove('speaking');
 }
+// Alguém falando na voz: abaixa o som das transmissões aos poucos e devolve depois
+let lastVoice = 0, duckNow = 1;
+function duckTick(){
+  const to = S.duck < 1 && !S.deaf && Date.now() - lastVoice < 900 ? S.duck : 1;
+  if (Math.abs(to - duckNow) < .01 && duckNow === to) return;
+  duckNow = Math.abs(to - duckNow) < .02 ? to : duckNow + (to - duckNow) * (to < duckNow ? .5 : .2);
+  for (const w of S.watching.values()) tileVolume(w.tile);
+}
+function tileVolume(t){ const v = t.querySelector('video'); v.volume = Math.max(0, Math.min(1, (t._vol == null ? 1 : t._vol) * duckNow)); }
 function meterTick(){
+  setTimeout(duckTick, 0);
   for (const [id, m] of meters) {
     m.an.getByteTimeDomainData(m.buf);
     let sum = 0; for (const v of m.buf) { const x = (v - 128) / 128; sum += x * x; }
     let speaking = Math.sqrt(sum / m.buf.length) > 0.035;
     if (id === S.myId && !micLive()) speaking = false;
+    if (speaking && id !== S.myId) lastVoice = Date.now();
     document.querySelectorAll(`.member[data-id="${CSS.escape(id)}"]`).forEach(el => el.classList.toggle('speaking', speaking));
   }
 }
@@ -1911,11 +2022,49 @@ async function pickCodec(q){
     return i.supported && i.powerEfficient ? 'H264' : '';
   } catch { return ''; }
 }
-// Limite total de upload dividido entre quem está assistindo
-function viewerKbps(q){
-  const n = Math.max(1, S.screenCalls.size);
-  return S.upMbps ? Math.max(300, Math.min(q.kbps, Math.floor(S.upMbps * 1000 * 0.9 / n))) : q.kbps;
+/* Qualidade por espectador: quem assiste diz a altura (em pixels) que está usando na tela (0 = máxima);
+   quem transmite manda reduzido em passos. */
+const STEPS = [4, 3, 2, 1.5, 1];
+function stepFor(id){
+  const want = S.wants.get(id); if (!want) return 1;
+  const t = S.screen && S.screen.getVideoTracks()[0], h = (t && t.getSettings().height) || (S.screenQ || computeQ()).h;
+  return STEPS.find(s => h / s >= want * .92) || 1;
 }
+const needKbps = (q, id) => Math.max(300, Math.round(q.kbps / Math.pow(stepFor(id), 1.5)));
+// Divide o upload: quem precisa de pouco recebe só isso, e a sobra vai para os outros
+function shareUpload(needs, total){
+  const out = new Map(), left = [...needs].sort((a, b) => a[1] - b[1]); let rest = total;
+  left.forEach(([id, n], i) => { const k = Math.min(n, rest / (left.length - i)); rest -= k; out.set(id, Math.max(300, Math.floor(k))); });
+  return out;
+}
+function viewerKbps(q, id){
+  if (!S.upMbps) return needKbps(q, id);
+  const ids = new Set([...S.screenCalls.keys(), id]);
+  return shareUpload([...ids].map(x => [x, needKbps(q, x)]), S.upMbps * 900).get(id);
+}
+function setWant(id, h){
+  h = Math.max(0, Math.min(4320, Math.round(+h || 0))); if (S.wants.get(id) === h) return;
+  S.wants.set(id, h);
+  const c = S.screenCalls.get(id); if (!c || !S.screen) return;
+  if (S.upMbps) retuneAll(); else applyBitrate(c, S.screenQ || computeQ());
+}
+function wantOf(w){
+  const v = w.tile.querySelector('video'); let h;
+  if (document.pictureInPictureElement === v) h = (S.adapt ? w.pipH || 360 : 0) * devicePixelRatio;
+  else if (!S.adapt) h = 0;
+  else if (document.hidden) h = 180;
+  else h = Math.max(180, Math.min(v.clientHeight, v.clientWidth * 9 / 16) * devicePixelRatio);
+  if (w.cap) h = h ? Math.min(h, w.cap) : w.cap;
+  return Math.round(h);
+}
+function sendWant(id){
+  const w = S.watching.get(id), c = S.conns.get(id); if (!w || !c || !c.open) return;
+  const h = wantOf(w); if (w.sent != null && w.sentTo === c && (h === w.sent || (h && w.sent && Math.abs(h - w.sent) / w.sent < .05))) return;
+  w.sent = h; w.sentTo = c; c.send({ t: 'want', h });
+}
+const wantT = new Map();
+function wantSoon(id){ clearTimeout(wantT.get(id)); wantT.set(id, setTimeout(() => { wantT.delete(id); sendWant(id); }, 700)); }
+document.addEventListener('visibilitychange', () => { for (const id of S.watching.keys()) wantSoon(id); });
 async function applyBitrate(call, q){
   const pc = call.peerConnection; if (!pc) return;
   for (const s of pc.getSenders()) {
@@ -1923,7 +2072,8 @@ async function applyBitrate(call, q){
     const p = s.getParameters();
     if (!p.encodings || !p.encodings.length) p.encodings = [{}];
     if (s.track.kind === 'video') {
-      p.encodings[0].maxBitrate = viewerKbps(q) * 1000;
+      p.encodings[0].maxBitrate = viewerKbps(q, call.peer) * 1000;
+      p.encodings[0].scaleResolutionDownBy = stepFor(call.peer);
       p.encodings[0].maxFramerate = q.fps;
       p.degradationPreference = 'maintain-framerate';
     } else p.encodings[0].maxBitrate = 128000;
@@ -1938,6 +2088,99 @@ function retuneAll(){
   clearTimeout(retuneT);
   retuneT = setTimeout(() => { if (S.screen) for (const c of S.screenCalls.values()) applyBitrate(c, S.screenQ || computeQ()); }, 1000);
 }
+/* ---------- Painel "por que está travando?" ---------- */
+const limSent = new Map();
+// Avisa quem assiste quando este PC ou esta internet é o gargalo
+function tellLimit(id, reason){
+  const r = reason === 'cpu' || reason === 'bandwidth' ? reason : '';
+  if ((limSent.get(id) || '') === r) return;
+  const c = S.conns.get(id); if (c && c.open) { limSent.set(id, r); c.send({ t: 'lim', r }); }
+}
+const diagPrev = new WeakMap();
+async function sampleCall(call){
+  const pc = call && call.peerConnection; if (!pc) return null;
+  const st = await pc.getStats(), by = new Map(); let v = null, rem = null, pair = null, a = null, src = null;
+  st.forEach(x => {
+    by.set(x.id, x);
+    if ((x.type === 'outbound-rtp' || x.type === 'inbound-rtp') && x.kind === 'video') v = x;
+    if (x.type === 'remote-inbound-rtp' && x.kind === 'video') rem = x;
+    if (x.type === 'media-source' && x.kind === 'video') src = x;
+    if (x.type === 'transport' && x.selectedCandidatePairId) pair = x.selectedCandidatePairId;
+  });
+  if (!v) return null; pair = by.get(pair);
+  const out = v.type === 'outbound-rtp', now = { t: v.timestamp, b: out ? v.bytesSent : v.bytesReceived, l: v.packetsLost || 0, p: v.packetsReceived || 0, dr: v.framesDropped || 0, fr: v.framesReceived || 0, z: v.freezeCount || 0 };
+  const o = diagPrev.get(pc); diagPrev.set(pc, now);
+  const s = { out, w: v.frameWidth || 0, h: v.frameHeight || 0, fps: Math.round(v.framesPerSecond || 0), rtt: pair && pair.currentRoundTripTime != null ? Math.round(pair.currentRoundTripTime * 1000) : null, kbps: null, loss: null, drop: null, freezes: null };
+  if (out) { s.reason = v.qualityLimitationReason || 'none'; s.srcFps = src ? Math.round(src.framesPerSecond || 0) : null; if (rem && rem.fractionLost != null) s.loss = rem.fractionLost * 100; }
+  if (o && now.t > o.t) {
+    s.kbps = Math.max(0, Math.round((now.b - o.b) * 8 / (now.t - o.t)));
+    if (!out) { const dl = Math.max(0, now.l - o.l), dp = now.p - o.p, df = now.fr - o.fr; s.loss = dl + dp > 0 ? dl / (dl + dp) * 100 : 0; s.drop = df > 0 ? Math.max(0, now.dr - o.dr) / df * 100 : 0; s.freezes = Math.max(0, now.z - o.z); }
+  }
+  return s;
+}
+// Traduz os números em uma causa. fix = botão oferecido
+function verdictOut(list){
+  if (!list.length) return { lv: 'g', t: 'Ninguém assistindo no momento.' };
+  if (list.some(x => x.s.reason === 'cpu')) return { lv: 'r', t: 'Seu computador está no limite para codificar o vídeo.', fix: 'cpu' };
+  const bw = list.filter(x => x.s.reason === 'bandwidth');
+  if (bw.length && bw.length === list.length) return { lv: 'r', t: list.length > 1 ? 'Seu upload não está dando conta de todo mundo.' : `A internet entre você e ${list[0].n} não está aguentando esta qualidade.`, fix: 'net' };
+  if (bw.length) return { lv: 'y', t: `A internet de ${bw.map(x => x.n).join(', ')} está limitando a qualidade só para essa pessoa.` };
+  const ls = list.filter(x => x.s.loss > 5); if (ls.length) return { lv: 'y', t: `A conexão com ${ls.map(x => x.n).join(', ')} está perdendo dados.` };
+  return { lv: 'g', t: 'Tudo certo com a sua transmissão.' };
+}
+function verdictIn(s, lim, n){
+  if (lim === 'cpu') return { lv: 'r', t: `O computador de ${n} está no limite. Peça para baixar a qualidade.` };
+  if (s.loss > 5) return { lv: 'r', t: `A internet entre você e ${n} está perdendo dados.`, fix: 'cap' };
+  if (lim === 'bandwidth') return { lv: 'y', t: `A internet (o upload de ${n} ou a sua) não aguenta esta qualidade.`, fix: 'cap' };
+  if (s.drop > 10) return { lv: 'r', t: 'Seu aparelho não está dando conta de exibir o vídeo.', fix: 'cap' };
+  if (s.rtt > 250) return { lv: 'y', t: 'A conexão está lenta (atraso alto).' };
+  return { lv: 'g', t: 'Conexão boa. Se a imagem parou, é na tela de quem transmite.' };
+}
+const statLine = s => [s.w ? `${s.w}×${s.h}` : '', `${s.fps} fps`, s.kbps != null ? `${(s.kbps / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} Mbps` : '', s.loss != null ? `perda ${s.loss.toFixed(1).replace('.', ',')}%` : '', s.rtt != null ? `${s.rtt} ms` : ''].filter(Boolean).join(' · ');
+async function diagTick(){
+  for (const t of document.querySelectorAll('#tiles .tile')) {
+    const box = t.querySelector('.diag'); if (!box) continue;
+    let v, lines = [];
+    try {
+      if (t.id === 'localTile') {
+        const list = [];
+        for (const [id, c] of S.screenCalls) { const s = await sampleCall(c); if (s) list.push({ n: (S.members.get(id) || {}).name || 'alguém', s }); }
+        v = verdictOut(list); lines = list.map(x => `<b>${esc(x.n)}</b> ${statLine(x.s)}`);
+      } else {
+        const id = t.dataset.id, w = S.watching.get(id), s = w && await sampleCall(w.call), n = (S.members.get(id) || {}).name || 'quem transmite';
+        v = s ? verdictIn(s, w.lim, n) : { lv: 'y', t: 'Ainda conectando…' }; if (s) lines = [statLine(s)];
+        if (w && w.cap && !v.fix) v.fix = 'uncap';
+      }
+    } catch (e) { console.warn('diagnóstico', e); continue; }
+    const btn = { cpu: 'Baixar qualidade', net: 'Baixar qualidade', cap: 'Receber mais leve', uncap: 'Voltar à qualidade normal' }[v.fix];
+    setHtml(box, `<div class="dv ${v.lv}">${esc(v.t)}</div>${lines.map(l => `<div>${l}</div>`).join('')}${btn ? `<button data-fix="${v.fix}">${btn}</button>` : ''}`);
+  }
+}
+function toggleDiag(t){
+  const old = t.querySelector('.diag'); if (old) { old.remove(); return; }
+  const d = document.createElement('div'); d.className = 'diag'; d.innerHTML = '<div>Medindo…</div>'; t.insertBefore(d, t.querySelector('.bar'));
+  d.onclick = e => { const b = e.target.closest('[data-fix]'); if (b) diagFix(t, b.dataset.fix); };
+  diagTick();
+}
+function diagFix(t, fix){
+  if (fix === 'cpu' || fix === 'net') return lowerQual(fix);
+  const id = t.dataset.id, w = S.watching.get(id); if (!w) return;
+  if (fix === 'uncap') w.cap = 0;
+  else { const now = t.querySelector('video').videoHeight || w.sent || 720; w.cap = Math.max(180, Math.round((w.cap ? Math.min(w.cap, now) : now) / 1.5)); }
+  sendWant(id); toast(w.cap ? `Pedindo vídeo mais leve (até ${w.cap}p)` : 'Qualidade normal de volta'); diagTick();
+}
+// Um degrau abaixo: processador cheio tira quadros primeiro; internet tira taxa de bits ou resolução
+function lowerQual(why){
+  const res = Object.keys(CONFIG.RES).sort((a, b) => CONFIG.RES[a].h - CONFIG.RES[b].h), i = res.indexOf(S.qual.res);
+  const k = [...CONFIG.KBPS].reverse().find(x => x < S.qual.kbps);
+  $('#setRes').value = S.qual.res; $('#setFps').value = String(S.qual.fps); $('#setKbps').value = String(S.qual.kbps || 0);
+  if (why === 'cpu' && S.qual.fps > 30) $('#setFps').value = '30';
+  else if (why === 'net' && S.qual.kbps && k) $('#setKbps').value = String(k);
+  else if (i > 0) $('#setRes').value = res[i - 1];
+  else if (S.qual.fps > 30) $('#setFps').value = '30';
+  else return toast('Já está na qualidade mais baixa');
+  applyQual().then(() => toast('Qualidade agora: ' + computeQ().label));
+}
 // Mostra o codec em uso e se é a placa de vídeo ou o processador que está codificando
 async function updateEncInfo(){
   const call = [...S.screenCalls.values()][0], pc = call && call.peerConnection; if (!pc) { S.encInfo = ''; return; }
@@ -1947,6 +2190,7 @@ async function updateEncInfo(){
     const c = o && by.get(o.codecId);
     const info = c ? c.mimeType.replace('video/', '') + (o.powerEfficientEncoder == null ? '' : o.powerEfficientEncoder ? ' · placa de vídeo' : ' · processador') : '';
     if (info !== S.encInfo) { S.encInfo = info; render(); }
+    for (const [id, c] of S.screenCalls) { const p = c.peerConnection; if (!p) continue; let why = ''; (await p.getStats()).forEach(x => { if (x.type === 'outbound-rtp' && x.kind === 'video') why = x.qualityLimitationReason; }); tellLimit(id, why); }
   } catch {}
 }
 const stereoSdp = sdp => sdp.replace(/(a=fmtp:\d+ [^\r\n]*useinbandfec=1)/g, '$1;stereo=1;sprop-stereo=1;maxaveragebitrate=128000');
@@ -2038,7 +2282,7 @@ function sendScreenTo(id){
   closeScreenCall(id);
   const call = S.peer.call(id, S.screen, { metadata: { kind: 'screen' }, sdpTransform: sdp => preferCodec(stereoSdp(sdp), S.vcodec) });
   if (!call) return;
-  S.screenCalls.set(id, call);
+  S.screenCalls.set(id, call); limSent.delete(id);
   call.on('close', () => { if (S.screenCalls.get(id) === call) { S.screenCalls.delete(id); retuneAll(); render(); } });
   call.on('error', e => console.warn('screen', e));
   tuneSender(call, S.screenQ || computeQ()); retuneAll();
@@ -2066,13 +2310,16 @@ function tuneSender(call, q){
 }
 
 /* ---------- Assistir ---------- */
+function askStream(id){
+  const w = S.watching.get(id), c = S.conns.get(id); if (!w || !c || !c.open) return;
+  w.sent = wantOf(w); w.sentTo = c; w.lim = ''; c.send({ t: 'watch', h: w.sent });
+}
 function watch(id){
   if (S.watching.has(id) || id === S.myId) return;
   const m = S.members.get(id); if (!m || !m.live) return;
   const tile = makeTile(id, m.name, false);
   S.watching.set(id, { call: null, tile, asked: Date.now(), tries: 0 });
-  const c = S.conns.get(id);
-  if (c && c.open) c.send({ t: 'watch' });
+  askStream(id);
   render();
 }
 function stopWatching(id, notify = true){
@@ -2129,7 +2376,7 @@ function healStreams(){
     if (now - (w.asked || 0) < 8000) continue;
     if ((w.tries || 0) >= 6) { stopWatching(id); toast(`Não consegui conectar à transmissão de ${m.name}`); continue; }
     w.tries = (w.tries || 0) + 1; w.asked = now;
-    const c = S.conns.get(id); if (c && c.open) c.send({ t: 'watch' });
+    askStream(id);
   }
 }
 function showStream(id, st){
@@ -2157,17 +2404,20 @@ function makeTile(id, name, isLocal){
     <div class="bar">
       <span class="who" title="Arraste para mudar de lugar">${esc(name)}</span>
       ${isLocal ? '' : '<input type="range" min="0" max="1" step="0.05" value="1" title="Volume do jogo">'}
-      <button data-act="pin" title="Destacar este vídeo">📌</button>
+      <button data-act="diag" title="Por que está travando?" aria-label="Por que está travando?">📊</button>
+      <button data-act="pin" title="Destacar este vídeo" aria-label="Destacar este vídeo">📌</button>
       ${pip}
       <button data-act="fs" title="Tela cheia">⛶</button>
       <button data-act="close" title="${isLocal ? 'Parar transmissão' : 'Parar de assistir'}">✕</button>
     </div>`;
   const v = t.querySelector('video');
   const vol = t.querySelector('input[type=range]');
-  if (vol) vol.oninput = () => { v.volume = +vol.value; v.muted = false; };
+  if (vol) vol.oninput = () => { t._vol = +vol.value; tileVolume(t); v.muted = false; };
+  if (!isLocal) { tileVolume(t); new ResizeObserver(() => wantSoon(id)).observe(v); for (const ev of ['enterpictureinpicture', 'leavepictureinpicture']) v.addEventListener(ev, () => wantSoon(id)); }
   v.ondblclick = () => toggleFs(t);
   v.onclick = () => { if (!isLocal && v.muted) { v.muted = false; v.play().catch(() => {}); } };
   t.querySelector('[data-act=fs]').onclick = () => toggleFs(t);
+  t.querySelector('[data-act=diag]').onclick = () => toggleDiag(t);
   t.querySelector('[data-act=pin]').onclick = () => pinTile(t.dataset.id);
   const pb = t.querySelector('[data-act=pip]'); if (pb) pb.onclick = () => togglePip(v);
   t.querySelector('[data-act=close]').onclick = () => isLocal ? stopShare() : stopWatching(id);
@@ -2208,7 +2458,12 @@ function applyLayout(){
 async function togglePip(v){
   try {
     if (document.pictureInPictureElement === v) await document.exitPictureInPicture();
-    else { if (!v.srcObject) return toast('O vídeo ainda não começou'); await v.requestPictureInPicture(); }
+    else {
+      if (!v.srcObject) return toast('O vídeo ainda não começou');
+      const win = await v.requestPictureInPicture();
+      const id = [...S.watching.keys()].find(k => S.watching.get(k).tile.contains(v));
+      if (id && win) { const up = () => { const w = S.watching.get(id); if (w) { w.pipH = win.height; wantSoon(id); } }; up(); win.onresize = up; }
+    }
   } catch (e) { toast('Não foi possível abrir a janela flutuante'); console.warn(e); }
 }
 function toggleFs(el){
@@ -2231,13 +2486,40 @@ function nearBottom(el){ return el.scrollHeight - el.scrollTop - el.clientHeight
 const histKey = () => `telao-hist:${S.server.code}:${S.ch}`;
 function sanitizeMsg(m){
   if (!m || typeof m !== 'object' || typeof m.text !== 'string' || !m.id) return null;
-  return { id: String(m.id).slice(0, 40), ts: Math.min(+m.ts || Date.now(), Date.now() + 60000), uid: String(m.uid || '').slice(0, 18),
-    name: clean(m.name), av: sanitizeAvatar(m.av), text: m.del ? '' : m.text.slice(0, 1000), r: m.del ? undefined : sanitizeReacts(m.r),
-    img: m.del ? undefined : sanitizeImg(m.img), re: m.del ? undefined : sanitizeRe(m.re),
-    ed: +m.ed > 0 ? Math.min(+m.ed, Date.now() + 60000) : undefined, del: m.del ? 1 : undefined };
+  const now = Date.now(), del = !!m.del;
+  const signed = del ? (KEY_RX.test(m.db) && typeof m.ds === 'string' && +m.da > 0) : (KEY_RX.test(m.k) && typeof m.s === 'string');
+  if (signed && Math.max(+m.ts || 0, +m.ed || 0, +m.da || 0) > now + TS_SLACK) return null;
+  // Data assinada não pode ser ajustada; a sem assinatura é limitada ao relógio daqui
+  const when = x => signed ? +x : Math.min(+x, now + 60000);
+  return { id: String(m.id).slice(0, 40), ts: when(+m.ts || now), uid: String(m.uid || '').slice(0, 18),
+    name: clean(m.name), av: sanitizeAvatar(m.av), text: del ? '' : cut(m.text, 1000), r: del ? undefined : sanitizeReacts(m.r),
+    img: del ? undefined : sanitizeImg(m.img), re: del ? undefined : sanitizeRe(m.re),
+    ed: +m.ed > 0 ? when(+m.ed) : undefined, del: del ? 1 : undefined, nv: m.nv ? 1 : undefined,
+    ...(signed ? del ? { db: m.db, ds: m.ds.slice(0, 120), da: +m.da } : { k: m.k, s: m.s.slice(0, 120) } : {}) };
 }
+/* ---------- Mensagens assinadas ----------
+   k = chave pública do autor ("x.y"), s = assinatura do conteúdo. Apagada: db/ds/da = quem apagou, assinatura e hora.
+   Reações e avatar ficam de fora. nv = veio do histórico de outra pessoa sem assinatura (não dá para garantir o autor). */
+const KEY_RX = /^[\w-]{20,64}\.[\w-]{20,64}$/;
+const keyStr = () => S.key.pub.x + '.' + S.key.pub.y;
+const keyJwk = k => { const [x, y] = k.split('.'); return { x, y }; };
+const msgBody = (m, ch) => ({ t: 'msg', srv: S.server.code, ch, id: m.id, ts: m.ts, uid: m.uid, name: m.name, text: m.text, img: m.img, re: m.re, ed: m.ed });
+const delBody = (m, ch) => ({ t: 'del', srv: S.server.code, ch, id: m.id, ts: m.ts, uid: m.uid, name: m.name, da: m.da });
+const idOf = (m) => !!m.uid && m.id.startsWith(m.uid.slice(0, 6) + '-');   // ninguém reserva o id de mensagem de outro
+async function signMsg(m, ch){ if (!S.key) return m; m.k = keyStr(); m.s = await signObj(msgBody(m, ch)); delete m.nv; return m; }
+async function verifyMsg(m, ch){
+  if (m.del) {
+    if (!m.ds) return false;
+    const who = await uidOf(keyJwk(m.db)); if (who !== m.uid && !isAdminUid(who)) return false;
+    return verifyObj(delBody(m, ch), m.ds, keyJwk(m.db));
+  }
+  return !!m.s && idOf(m) && await uidOf(keyJwk(m.k)) === m.uid && verifyObj(msgBody(m, ch), m.s, keyJwk(m.k));
+}
+// Conferir é assíncrono: uma fila só mantém a ordem e evita duas gravações ao mesmo tempo
+let msgQueue = Promise.resolve();
+function queued(ch, fn){ return msgQueue = msgQueue.then(() => S.leaving || S.ch !== ch ? null : fn()).catch(e => console.warn('mensagem', e)); }
 const sanitizeImg = i => (i && typeof i === 'object' && /^[0-9a-f]{32}$/.test(i.h) && i.w > 0 && i.H > 0) ? { h: i.h, w: Math.min(4000, Math.round(i.w)), H: Math.min(4000, Math.round(i.H)) } : undefined;
-const sanitizeRe = x => (x && typeof x === 'object' && x.id) ? { id: String(x.id).slice(0, 40), name: clean(x.name), text: String(x.text || '').slice(0, 120) } : undefined;
+const sanitizeRe = x => (x && typeof x === 'object' && x.id) ? { id: String(x.id).slice(0, 40), name: clean(x.name), text: cut(x.text || '', 120) } : undefined;
 
 /* ---------- Imagens do chat: ficam no IndexedDB (as 300 mais novas); no histórico vai só a impressão digital ---------- */
 const IMG_MAX = 900000;
@@ -2326,35 +2608,54 @@ async function attachImage(file){
 const msgPreview = m => m.text || (m.img ? '📷 Imagem' : '');
 function startReply(mid){ const m = loadHist().find(x => x.id === mid); if (!m || m.del) return; if (comp.edit) clearComp(); comp.re = { id: m.id, name: m.name, text: msgPreview(m).slice(0, 120) }; renderComp(); $('#chatInput').focus(); }
 function startEdit(mid){ const m = loadHist().find(x => x.id === mid); if (!m || m.del || m.uid !== S.uid) return; comp = { re: null, edit: mid, img: null }; renderComp(); const i = $('#chatInput'); i.value = m.text; i.focus(); }
-// by = quem pediu (uid já conferido); admin = tem poder para apagar mensagens dos outros
-function changeMsg(mid, by, ch, admin){
-  const l = loadHist(), m = l.find(x => x.id === mid); if (!m || m.del || !by) return false;
-  if (m.uid !== by && !(ch.del && admin)) return false;
-  if (ch.del) { if (m.img && !l.some(x => x !== m && x.img && x.img.h === m.img.h)) imgDel(m.img.h); Object.assign(m, { del: 1, text: '', img: undefined, re: undefined, r: undefined }); }
-  else { const t = String(ch.text || '').trim().slice(0, 1000); if (!t && !m.img) return false; if (m.ed && !(ch.ts > m.ed)) return false; m.text = t; m.ed = Math.min(+ch.ts || Date.now(), Date.now() + 60000); }
-  saveHist(l); refreshMsg(m); return true;
+// Troca a mensagem guardada pela versão nova, já conferida (edição mais recente ou marca de apagada)
+function replaceMsg(nw){
+  const l = loadHist(), i = l.findIndex(x => x.id === nw.id), o = l[i];
+  if (!o || o.del || (o.uid && o.uid !== nw.uid)) return false;
+  if (nw.del) { if (o.img && !l.some(x => x !== o && x.img && x.img.h === o.img.h)) imgDel(o.img.h); nw.r = undefined; }
+  else if (o.s && !((nw.ed || 0) > (o.ed || 0))) return false;
+  else nw.r = o.r;
+  nw.av = o.av; l[i] = nw;
+  saveHist(l); refreshMsg(nw); return true;
+}
+// Edição ou exclusão que chegou ao vivo ou pelo histórico: só vale assinada pelo autor (ou por admin, ao apagar)
+async function receiveChange(raw, ch){
+  const m = sanitizeMsg(raw); if (!m || !(m.del || m.ed) || !(await verifyMsg(m, ch)) || S.ch !== ch) return;
+  delete m.nv; replaceMsg(m);
 }
 function refreshMsg(m){ const el = document.querySelector(`#msgs .msg[data-mid="${CSS.escape(m.id)}"]`); if (el) { el.replaceWith(msgEl(m)); fillImages(); } }
 function deleteMsg(mid){
   if (!confirm('Apagar esta mensagem para todos?')) return;
-  if (changeMsg(mid, S.uid, { del: 1 }, amAdmin())) { if (comp.edit === mid) clearComp(); broadcast({ t: 'del', mid }); }
+  if (comp.edit === mid) clearComp();
+  const ch = S.ch;
+  queued(ch, async () => {
+    const o = loadHist().find(x => x.id === mid); if (!o || o.del || !S.key || (o.uid !== S.uid && !amAdmin())) return;
+    const m = sanitizeMsg({ id: o.id, ts: o.ts, uid: o.uid, name: o.name, av: o.av, text: '', del: 1, db: keyStr(), da: Date.now(), ds: '-' });
+    m.ds = await signObj(delBody(m, ch));
+    if (S.ch === ch && replaceMsg(m)) broadcast({ t: 'del', mid, m });
+  });
 }
 async function sendChat(){
-  const inp = $('#chatInput'), t = inp.value.trim().slice(0, 1000);
+  const inp = $('#chatInput'), t = cut(inp.value.trim(), 1000), ch = S.ch;
   if (comp.edit) {
-    const m = loadHist().find(x => x.id === comp.edit); if (!t && !(m && m.img)) return deleteMsg(comp.edit);
-    const ts = Date.now(), mid = comp.edit;
-    if (m && m.text !== t && changeMsg(mid, S.uid, { text: t, ts })) broadcast({ t: 'edit', mid, text: t, ts });
-    clearComp(); return;
+    const mid = comp.edit, o = loadHist().find(x => x.id === mid); if (!t && !(o && o.img)) return deleteMsg(mid);
+    clearComp();
+    return queued(ch, async () => {
+      const cur = loadHist().find(x => x.id === mid); if (!cur || cur.del || cur.uid !== S.uid || cur.text === t) return;
+      const m = await signMsg({ ...cur, text: t, ed: Math.max(Date.now(), (cur.ed || 0) + 1) }, ch);
+      if (S.ch === ch && replaceMsg(m)) broadcast({ t: 'edit', mid, text: t, ts: m.ed, m });
+    });
   }
   if (!comp.img && t.startsWith('/')) { inp.value = ''; runCommand(t); return; }
   if (!t && !comp.img) return;
   const { img, re } = comp; inp.value = ''; clearComp();
-  const msg = { id: (S.uid || 'x').slice(0, 6) + '-' + Date.now().toString(36) + rnd4(), ts: Date.now(), text: t };
-  if (re) msg.re = re;
-  if (img) { const h = await imgHash(img.d); msg.img = { h, w: img.w, H: img.H }; await imgPut(h, img.d); }
-  broadcast({ t: 'chat', ...msg, ...(img ? { data: img.d } : {}) });
-  addChat(S.myId, msg);
+  const raw = { id: (S.uid || 'x').slice(0, 6) + '-' + Date.now().toString(36) + rnd4(), ts: Date.now(), uid: S.uid, name: S.name, av: lightAvatar(), text: t, re };
+  return queued(ch, async () => {
+    if (img) { const h = await imgHash(img.d); raw.img = { h, w: img.w, H: img.H }; await imgPut(h, img.d); }
+    const m = await signMsg(sanitizeMsg(raw), ch); if (S.ch !== ch) return;
+    broadcast({ t: 'chat', ...m, ...(img ? { data: img.d } : {}) });
+    showNew(m, true);
+  });
 }
 
 /* ---------- Não lidas ---------- */
@@ -2435,19 +2736,33 @@ function saveHist(list){
   catch { try { localStorage.setItem(histKey(), JSON.stringify(list.slice(-60))); } catch {} }
 }
 function storeMsg(msg){ const l = loadHist(); if (l.some(x => x.id === msg.id)) return false; l.push(msg); saveHist(l); return true; }
-function mergeHist(list){
+// Histórico que veio de outra pessoa: o que está assinado é conferido; o que não está entra marcado e nunca altera o que já tenho
+async function mergeHist(list, ch){
   if (!Array.isArray(list)) return;
-  const l = loadHist(), ids = new Set(l.map(x => x.id)); let added = 0;
+  const got = [];
   for (const r of list.slice(-150)) {
     const m = sanitizeMsg(r); if (!m) continue;
-    if (!ids.has(m.id)) { l.push(m); ids.add(m.id); added++; continue; }
-    const o0 = l.find(x => x.id === m.id);
-    if (o0.del) continue;
-    if (m.del) { Object.assign(o0, { del: 1, text: '', img: undefined, re: undefined, r: undefined }); added++; continue; }
-    if (m.ed && m.ed > (o0.ed || 0)) { o0.text = m.text; o0.ed = m.ed; added++; }
-    if (m.r) { const o = o0; const rr = o.r || {}; let ch = false;
-      for (const [e, us] of Object.entries(m.r)) { const s2 = new Set(rr[e] || []); for (const u of us) if (!s2.has(u)) { s2.add(u); ch = true; } rr[e] = [...s2]; }
-      if (ch) { o.r = rr; added++; } }
+    const signed = !!(m.s || m.ds);
+    if (signed && !(await verifyMsg(m, ch))) continue;   // assinatura falsa ou adulterada
+    if (!signed && m.del) continue;
+    if (signed) delete m.nv; else m.nv = 1;
+    got.push([m, signed]);
+  }
+  if (S.ch !== ch) return;
+  const l = loadHist(); let added = 0;
+  for (const [m, signed] of got) {
+    const i = l.findIndex(x => x.id === m.id), o = l[i];
+    if (!o) { l.push(m); added++; continue; }
+    if (o.del) continue;
+    if (signed && (o.nv || (o.uid === m.uid && (m.del || !o.s || (m.ed || 0) > (o.ed || 0))))) {
+      if (m.del && o.img) imgDel(o.img.h);
+      l[i] = m.del ? m : { ...m, av: o.av || m.av, r: o.r }; added++;
+    }
+    if (m.r && !l[i].del) {
+      const rr = l[i].r || {}; let chg = false;
+      for (const [e, us] of Object.entries(m.r)) { const s2 = new Set(rr[e] || []); for (const u of us) if (!s2.has(u)) { s2.add(u); chg = true; } rr[e] = [...s2]; }
+      if (chg) { l[i].r = rr; added++; }
+    }
   }
   if (added) { saveHist(l); rebuildChat(); }
 }
@@ -2477,7 +2792,7 @@ function msgEl(msg){
   const pic = msg.img ? `<div class="picWait" data-h="${msg.img.h}" data-w="${msg.img.w}" data-hh="${msg.img.H}">Carregando imagem…</div>` : '';
   const body = msg.del ? '<div class="t gone">mensagem apagada</div>' : `${quote}${msg.text ? `<div class="t">${text}</div>` : ''}${pic}${reactsHtml(msg)}`;
   const acts = msg.del ? '' : `<div class="acts"><button class="reactBtn" title="Reagir" aria-label="Reagir">☺+</button><button data-reply title="Responder" aria-label="Responder">↩</button>${mine ? '<button data-edit title="Editar" aria-label="Editar">✎</button>' : ''}${mine || amAdmin() ? '<button data-del title="Apagar" aria-label="Apagar">🗑</button>' : ''}</div>`;
-  d.innerHTML = `${avatarHtml(avFor(msg.av, msg.uid), msg.name)}<div class="body"><div class="h"><b style="color:${colorFor(msg.name)}">${esc(msg.name)}</b>${time}${msg.ed && !msg.del ? ' (editada)' : ''}</div>${body}</div>${acts}`;
+  d.innerHTML = `${avatarHtml(avFor(msg.av, msg.uid), msg.name)}<div class="body"><div class="h"><b style="color:${colorFor(msg.name)}">${esc(msg.name)}</b>${time}${msg.ed && !msg.del ? ' (editada)' : ''}${msg.nv ? ' <span class="nv" title="Veio do histórico de outra pessoa sem assinatura (mensagem anterior à v19). Não dá para garantir quem escreveu.">não verificada</span>' : ''}</div>${body}</div>${acts}`;
   return d;
 }
 function renderSysLine(text){
@@ -2492,16 +2807,22 @@ function rebuildChat(toEnd){
   box.scrollTop = stick ? box.scrollHeight : top;
   fillImages();
 }
-function addChat(id, payload){
-  const m = S.members.get(id) || { name: 'Jogador' };
-  const raw = typeof payload === 'string' ? { text: payload } : payload;
-  const msg = sanitizeMsg({ id: raw.id || (id + '-' + Date.now()), ts: raw.ts || Date.now(), uid: m.uid || '', name: m.name,
-    av: (m.avatar && m.avatar.t !== 'photo') ? m.avatar : null, text: raw.text, img: raw.img, re: raw.re });
-  if (!msg || !storeMsg(msg)) return null;
-  const box = $('#msgs'), stick = nearBottom(box) || id === S.myId;
+// Mensagem ao vivo. Assinada: precisa conferir e ser de quem mandou. Sem assinatura (versão antiga): vale a identidade da conexão.
+async function liveMsg(id, d, ch){
+  const m = S.members.get(id); if (!m) return null;
+  let msg;
+  if (d.s || d.k) {
+    msg = sanitizeMsg({ ...d, del: 0, nv: 0, r: null });
+    if (!msg || !(await verifyMsg(msg, ch)) || (m.uid && m.uid !== msg.uid) || S.server.bans.some(b => b.u === msg.uid) || S.ch !== ch) return null;
+  } else msg = sanitizeMsg({ id: d.id || (id + '-' + Date.now()), ts: d.ts, uid: m.uid || '', name: m.name, av: m.avatar && m.avatar.t !== 'photo' ? m.avatar : null, text: d.text, img: d.img, re: d.re });
+  return msg && showNew(msg) ? msg : null;
+}
+function showNew(msg, own){
+  if (!storeMsg(msg)) return false;
+  const box = $('#msgs'), stick = nearBottom(box) || own;
   if (msg.ts < S.lastMsgTs) rebuildChat(); else { renderMsg(msg); fillImages(); }
   if (stick) box.scrollTop = box.scrollHeight;
-  return msg;
+  return true;
 }
 function sys(text){
   S.sysLines.push({ ts: Date.now(), text }); if (S.sysLines.length > 200) S.sysLines.shift();
@@ -2681,6 +3002,7 @@ function computeQ(){
 }
 function loadPrefs(){
   Object.assign(S.qual, loadJson('telao-qual', {}) || {});
+  { const g = load('telao-gate'); S.gate = g !== '' && +g >= -60 && +g <= -15 ? +g : -60; const d = +load('telao-duck'); S.duck = [1, .7, .45, .2].includes(d) ? d : .45; S.adapt = load('telao-adapt') !== '0'; }
   S.micId = load('telao-mic'); S.outId = load('telao-out');
   for (const [k, v] of Object.entries(loadJson('telao-vols', {}) || {})) if (+v >= 0 && +v <= 2) S.vol.set(k, +v);
   S.codec = load('telao-codec') || 'auto'; S.upMbps = Math.max(0, +load('telao-up') || 0);
@@ -2730,18 +3052,18 @@ async function fillMics(){
     sel.value = [...sel.options].some(o => o.value === S.micId) ? S.micId : '';
   } catch {}
 }
-async function replaceMic(){
+async function replaceMic(quiet){
   if (!S.inVoice) return;
   try {
-    const nm = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(), video: false });
-    const nt = nm.getAudioTracks()[0];
+    const nm = await openMic(); if (!S.inVoice) { closeMic(nm); return; }
+    const nt = nm.getAudioTracks()[0]; nt.enabled = micLive();
     for (const call of S.voiceCalls.values()) {
       const pc = call.peerConnection; if (!pc) continue;
       for (const sd of pc.getSenders()) if (sd.track && sd.track.kind === 'audio') await sd.replaceTrack(nt).catch(() => {});
     }
-    if (S.mic) S.mic.getTracks().forEach(t => t.stop());
+    closeMic(S.mic);
     S.mic = nm; unwatchLevel(S.myId); watchLevel(S.myId, nm); applyMute();
-    toast('Microfone trocado');
+    if (!quiet) toast('Microfone trocado');
   } catch (e) { alert('Não consegui usar esse microfone: ' + e.message); }
 }
 function openSettings(focusSel){
@@ -2750,6 +3072,7 @@ function openSettings(focusSel){
   $('#setSrvName').value = S.server.name;
   $('#setInvite').value = inviteLink();
   $('#setRes').value = S.qual.res; $('#setFps').value = String(S.qual.fps); $('#setKbps').value = String(S.qual.kbps || 0);
+  $('#setGate').value = S.gate; showGate(); $('#setDuck').value = String(S.duck); $('#setAdapt').checked = S.adapt;
   $('#setUp').value = String(S.upMbps); $('#setCodec').value = S.codec;
   $('#setSounds').checked = S.sounds;
   $('#setTheme').value = S.theme;
@@ -2919,7 +3242,7 @@ function wireUi(){
   $('#sizeRange').oninput = () => { S.tileSize = +$('#sizeRange').value; store('telao-size', S.tileSize); applyLayout(); };
   $('#chatToggle').onclick = () => { const on = $('#app').classList.toggle('noChat'); store('telao-nochat', on ? '1' : '0'); updUnseen(); };
   // configurações: perfil
-  $('#settingsClose').onclick = () => $('#settings').classList.add('hidden');
+  $('#settingsClose').onclick = () => { stopMicTest(); $('#settings').classList.add('hidden'); };
   $('#saveName').onclick = changeName;
   $('#saveGame').onclick = () => { setGame($('#setGame').value, false); render(); toast('Jogo atualizado'); };
   $('#clearGame').onclick = () => { $('#setGame').value = ''; setGame('', false); render(); };
@@ -2972,7 +3295,11 @@ function wireUi(){
     S.vcodec = await pickCodec(S.screenQ || computeQ());
     for (const id of [...S.screenCalls.keys()]) sendScreenTo(id);   // religa quem está assistindo no codec novo
   };
-  $('#setMic').onchange = () => { S.micId = $('#setMic').value; store('telao-mic', S.micId); replaceMic(); };
+  $('#setMic').onchange = () => { S.micId = $('#setMic').value; store('telao-mic', S.micId); replaceMic(); if (micTest) startMicTest(); };
+  $('#micTestBtn').onclick = () => micTest ? stopMicTest() : startMicTest();
+  $('#setGate').oninput = () => { setGate(+$('#setGate').value); showGate(); };
+  $('#setDuck').onchange = () => { S.duck = +$('#setDuck').value; store('telao-duck', S.duck); };
+  $('#setAdapt').onchange = () => { S.adapt = $('#setAdapt').checked; store('telao-adapt', S.adapt ? '1' : '0'); for (const id of S.watching.keys()) sendWant(id); };
   $('#exportData').onclick = () => {
     const blob = new Blob([JSON.stringify(collectData(), null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'telao-meus-dados.json'; a.click();
