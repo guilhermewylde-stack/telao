@@ -178,6 +178,21 @@
   .tile .diag .dv.y::before{color:#eab308}
   .tile .diag .dv.r::before{color:#ef4444}
   .tile .diag button{margin-top:6px;padding:5px 10px;background:var(--acc);color:var(--accTxt)}
+  #agendaBox{display:flex;align-items:center;gap:8px;margin:10px 10px 0;padding:8px 10px;background:var(--panel);border-radius:10px;text-align:left;font-size:13px}
+  #agendaBox span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #agendaBox.soon{outline:1px solid var(--gold)}
+  .ev{background:var(--panel);border-radius:12px;padding:12px;margin-top:10px}
+  .ev h5{margin:0;font-size:15px}
+  .ev .when{color:var(--acc);font-weight:600;font-size:13px}
+  .ev .who{font-size:12px;color:var(--mut);margin-top:6px;overflow-wrap:anywhere}
+  .ev .row{margin-top:8px;flex-wrap:wrap}
+  .ev .row button{padding:5px 10px;font-size:13px}
+  .ev .row button.on{background:var(--acc);color:var(--accTxt);font-weight:600}
+  #agWhen{color-scheme:dark}
+  [data-theme=claro] #agWhen{color-scheme:light}
+  #clipVideo{width:100%;max-height:60vh;background:#000;border-radius:10px;margin-top:12px}
+  .tile .bar button.rec::after{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--live);margin-left:5px;vertical-align:2px}
+  body.noClip [data-act=clip],body.noClip #clipPref{display:none}
   .tile .wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa}
   .tile:fullscreen{border-radius:0;border:0}
   .empty{color:var(--mut);text-align:center;padding:60px 20px}
@@ -354,6 +369,7 @@
         <button id="srvSettingsBtn" title="Configurações do servidor">⚙️ Servidor</button>
       </div>
     </div>
+    <button id="agendaBox" title="Agenda de jogatina"><span>📅 Marcar jogatina</span></button>
     <div class="secTitle"><span>Canais</span><button id="addCh" title="Criar canal">+</button></div>
     <div id="channels"></div>
     <div class="userBar">
@@ -487,6 +503,9 @@
         <div class="tip" id="qInfo"></div>
         <label class="chk"><input type="checkbox" id="setAdapt"> Ao assistir, receber a qualidade certa para o tamanho do vídeo (poupa a internet de quem transmite)</label>
 
+        <div id="clipPref"><label class="chk"><input type="checkbox" id="setClips"> Clipes: guardar os últimos 30 segundos dos vídeos abertos</label>
+        <div class="tip">Aí é só clicar em ✂️ no vídeo (ou Alt+C) para salvar. Fica na memória deste PC e usa mais processador e internet; se o jogo pesar, desligue. O clipe leva o som do jogo; as vozes do grupo não são gravadas.</div></div>
+
         <h4>Áudio</h4>
         <label for="setMic">Microfone</label>
         <select id="setMic"><option value="">Padrão do sistema</option></select>
@@ -513,6 +532,7 @@
         <label class="chk"><input type="checkbox" id="nVoice"> Alguém entrou na voz do meu canal</label>
         <label class="chk"><input type="checkbox" id="nLive"> Alguém começou a transmitir</label>
         <label class="chk"><input type="checkbox" id="nMention"> Alguém me mencionou com @apelido</label>
+        <label class="chk"><input type="checkbox" id="nAgenda"> Lembretes da agenda de jogatina</label>
         <label class="chk"><input type="checkbox" id="nMsg"> Toda mensagem nova no chat</label>
         <div class="tip">Aparecem no Windows quando o Telão está minimizado ou em segundo plano.</div>
       </section>
@@ -533,6 +553,32 @@
   </div>
 </div>
 
+<!-- ================= AGENDA ================= -->
+<div id="agenda" class="modal hidden">
+  <div class="card" style="width:min(560px,100%)">
+    <div class="brand"><span class="word" style="font-size:20px">Agenda de jogatina</span></div>
+    <div id="agList"></div>
+    <form id="agForm">
+      <label for="agTitle" id="agFormTitle">Marcar uma jogatina</label>
+      <input id="agTitle" maxlength="60" placeholder="Ex.: Raide de sexta" style="width:100%" required>
+      <div class="row" style="margin-top:8px"><input id="agGame" maxlength="40" list="gameList" placeholder="Jogo (opcional)" aria-label="Jogo"><input id="agWhen" type="datetime-local" aria-label="Dia e hora" required></div>
+      <div class="row" style="margin-top:8px"><button class="pri" id="agSave">Marcar</button><button type="button" id="agCancelEdit" class="hidden">Cancelar edição</button></div>
+    </form>
+    <div class="tip">O lembrete aparece 15 minutos antes e na hora, para quem respondeu “Vou” ou “Talvez” e estiver com o Telão aberto. Para ser avisado com ele fechado, use “📆 Calendário”.</div>
+    <button class="wideBtn" id="agClose">Fechar</button>
+  </div>
+</div>
+
+<!-- ================= CLIPE ================= -->
+<div id="clipModal" class="modal hidden">
+  <div class="card wide">
+    <div class="brand"><span class="word" style="font-size:20px">Clipe</span></div>
+    <video id="clipVideo" controls playsinline></video>
+    <div class="row" style="margin-top:12px"><button class="pri" id="clipSave">⬇ Baixar</button><button id="clipClose">Descartar</button></div>
+    <div class="tip" id="clipInfo"></div>
+  </div>
+</div>
+
 <!-- ================= DICAS ================= -->
 <div id="help" class="modal hidden">
   <div class="card" style="width:min(580px,100%)">
@@ -544,6 +590,8 @@
       <li><b>Jogo:</b> o ícone do jogo vem do site oficial de cada um. Ao transmitir, o Telão pergunta o que você está jogando (os últimos ficam a um clique). Para trocar, clique no jogo embaixo do seu nome.</li>
       <li><b>Chat:</b> as mensagens ficam salvas por canal; quem chega recebe o histórico de quem já está lá. Escreva <b>@apelido</b> para chamar alguém (a mensagem fica destacada e gera notificação).</li>
       <li><b>Imagens, respostas e edição:</b> cole, arraste ou use 🖼️ para mandar imagem. Passe o mouse na mensagem (no celular, toque nela) para reagir, responder, editar ou apagar. Seta para cima edita sua última mensagem.</li>
+      <li><b>Clipes:</b> ligue em ⚙️ › Transmissão e use ✂️ no vídeo para salvar os últimos 30 segundos.</li>
+      <li><b>Agenda:</b> 📅 acima dos canais marca o dia da jogatina, mostra quem vai e lembra na hora.</li>
       <li><b>Travando?</b> Clique em 📊 no vídeo: o Telão diz se é o computador, a internet ou a conexão e oferece baixar a qualidade.</li>
       <li><b>Microfone:</b> em ⚙️ › Áudio dá para se ouvir antes de entrar na voz, cortar ruído com a sensibilidade e escolher quanto o jogo abaixa quando alguém fala.</li>
       <li><b>Bolinha no canal:</b> tem mensagem que você ainda não leu.</li>
@@ -569,7 +617,7 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 20;   // aumente a cada atualização publicada
+const APP_VERSION = 21;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
@@ -653,8 +701,9 @@ const S = {
   uid: '', key: null, adminMuted: false, proved: new Map(),
   unread: new Set(), unseen: 0,
   histAsked: false, sysLines: [], lastDay: '', lastMsgTs: 0,
-  notif: { voice: true, live: true, mention: true, msg: false },
-  keys: { mute: 'Ctrl+Shift+M', deaf: 'Ctrl+Shift+D', share: 'Ctrl+Shift+S', ptt: 'V' },
+  notif: { voice: true, live: true, mention: true, msg: false, agenda: true },
+  keys: { mute: 'Ctrl+Shift+M', deaf: 'Ctrl+Shift+D', share: 'Ctrl+Shift+S', ptt: 'V', clip: 'Alt+C' },
+  clips: false,
   pttOn: false, pttHeld: false, mediaKey: false,
 };
 
@@ -1190,6 +1239,8 @@ async function start(){
   setInterval(() => { healVoice(); healStreams(); }, 2000);
   setInterval(meterTick, 120);
   setInterval(diagTick, 2000);
+  setInterval(syncClips, 1500);
+  setInterval(agTick, 15000); agTick(); renderAgenda();
 }
 
 /* =========================================================
@@ -1253,6 +1304,7 @@ function setupDir(dp){
     });
     c.on('data', d => {
       c._seen = Date.now();
+      if (d && d.t === 'agenda') { mergeAgenda(d.list).then(() => { try { c.send({ t: 'agenda', list: loadAgenda(S.server.code) }); } catch {} }); return; }
       if (!d || d.t !== 'list') return;
       S.dirConns.set(c.peer, c);
       c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av), ph: /^[0-9a-z]{1,10}$/.test(d.ph || '') ? d.ph : '', uid: String(d.uid || '').slice(0, 18), lm: +d.lm || 0, pub: cleanJwk(d.pub), pf: d.pf && typeof d.pf === 'object' ? { ts: +d.pf.ts || 0, sig: String(d.pf.sig || '').slice(0, 200) } : null };
@@ -1271,7 +1323,7 @@ function replyPeers(c){
   const peers = [...S.dirConns.entries()]
     .filter(([x, cc]) => x !== c.peer && now - (cc._seen || 0) < 30000 && cc._info && !(S.dirCfg && S.dirCfg.bans.some(b => b.u === cc._info.uid)))
     .map(([x, cc]) => ({ id: x, ...cc._info }));
-  try { c.send({ t: 'peers', peers, cfg: S.dirCfg }); } catch {}
+  try { c.send({ t: 'peers', peers, cfg: S.dirCfg, agh: agHash() }); } catch {}
 }
 
 function register(){
@@ -1284,7 +1336,12 @@ function register(){
     if (!opened && S.regConn === c) { try { c.close(); } catch {} S.regConn = null; claimOrRegister(); }
   }, 6000);
   c.on('open', () => { opened = true; clearTimeout(to); setStatus(true); healMesh(); });
-  c.on('data', d => { if (d && d.t === 'peers') onPeers(d); });
+  c.on('data', d => {
+    if (d && d.t === 'agenda') mergeAgenda(d.list);
+    if (!d || d.t !== 'peers') return;
+    onPeers(d);
+    if (d.agh != null && d.agh !== agHash() && Date.now() - agSent > 12000) { agSent = Date.now(); try { c.send({ t: 'agenda', list: loadAgenda(S.server.code) }); } catch {} }
+  });
   c.on('close', () => {
     if (S.regConn !== c || S.leaving) return;
     S.regConn = null; setStatus(false, 'Reorganizando…');
@@ -1342,7 +1399,8 @@ async function adoptCfg(raw){
   if (c.moved) {
     sys('O código do servidor foi trocado. Indo para o novo endereço…');
     const moved = c.moved;
-    setTimeout(() => {
+    setTimeout(async () => {
+      await moveAgenda(c.code, moved);
       removeServer(c.code);
       upsertServer(sanitizeServer({ ...c, code: moved, moved: '' }));
       goServer(moved, S.ch);
@@ -1667,6 +1725,7 @@ function onData(id, d, conn){
     case 'admin': handleAdmin(d); break;
     case 'watch':   if (d.h != null) S.wants.set(id, Math.max(0, Math.min(4320, +d.h || 0))); if (S.screen) sendScreenTo(id); break;
     case 'unwatch': closeScreenCall(id); S.wants.delete(id); break;
+    case 'clip':    if (m && S.screen && Date.now() - (m.clipAt || 0) > 5000) { m.clipAt = Date.now(); sys(`${m.name} salvou um clipe da sua transmissão.`); } break;
     case 'want':    if (m) setWant(id, d.h); break;
     case 'lim':     { const w = S.watching.get(id); if (w) w.lim = d.r === 'cpu' || d.r === 'bandwidth' ? d.r : ''; break; }
     case 'bye':     removeMember(id, true); break;
@@ -1684,6 +1743,159 @@ function removeMember(id, bye){
   closeVoice(id); closeScreenCall(id); stopWatching(id, false); S.wants.delete(id); limSent.delete(id);
   if (m) { S.members.delete(id); sys(`${m.name} saiu do canal`); beep('leave'); }
   render();
+}
+
+/* ---------- Agenda de jogatina ----------
+   Cada jogatina e cada resposta é assinada por quem fez. Todos guardam a agenda; o porteiro compara o resumo (agh) e
+   troca a lista inteira quando difere. Vence sempre a versão mais nova (at) de cada item; cancelada não volta. */
+const agKey = code => 'telao-agenda:' + code;
+const AG_OLD = 12 * 3600e3, AG_FAR = 200 * 864e5, UID_RX = /^[0-9a-f]{18}$/;
+const line = (s, n) => cut(String(s || '').trim(), n).trim();
+const agSigned = x => KEY_RX.test(x.k) && typeof x.s === 'string' && x.s.length <= 120 && +x.at > 0 && +x.at < Date.now() + TS_SLACK;
+function sanitizeEv(e){
+  if (!e || typeof e !== 'object' || !UID_RX.test(e.uid) || !/^[\w-]{8,40}$/.test(e.id) || !idOf(e) || !agSigned(e)) return null;
+  const when = +e.when; if (!(when > Date.now() - AG_OLD && when < Date.now() + AG_FAR)) return null;
+  const o = { id: e.id, uid: e.uid, name: clean(e.name), title: line(e.title, 60), game: line(e.game, 40), when, at: +e.at, k: e.k, s: e.s, r: {} };
+  if (e.del) o.del = 1; if (!o.title) return null;
+  if (e.r && typeof e.r === 'object') for (const [u, x] of Object.entries(e.r).slice(0, 100))
+    if (UID_RX.test(u) && x && ['s', 't', 'n'].includes(x.v) && agSigned(x)) o.r[u] = { v: x.v, name: clean(x.name), at: +x.at, k: x.k, s: x.s };
+  return o;
+}
+const evBody = (e, srv) => ({ t: 'ev', srv, id: e.id, uid: e.uid, name: e.name, title: e.title, game: e.game, when: e.when, at: e.at, del: e.del });
+const rsBody = (ev, uid, x, srv) => ({ t: 'rsvp', srv, ev, uid, v: x.v, name: x.name, at: x.at });
+const loadAgenda = code => (loadJson(agKey(code), []) || []).map(sanitizeEv).filter(Boolean).sort((a, b) => a.when - b.when || (a.id < b.id ? -1 : 1)).slice(0, 60);
+function agHash(){
+  const s = loadAgenda(S.server.code).map(e => e.del ? e.id + 'x' : [e.id, e.at, ...Object.entries(e.r).sort(([a], [b]) => a < b ? -1 : 1).map(([u, x]) => u + x.at)].join()).join(';');
+  let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36);
+}
+let agQueue = Promise.resolve(), agSent = 0;
+const agRun = fn => agQueue = agQueue.then(fn).catch(e => console.warn('agenda', e));
+// Junta itens de fora, conferindo só o que é novidade. Devolve true se algo mudou
+function mergeAgenda(list){ return agRun(async () => {
+  if (!Array.isArray(list) || S.leaving) return false;
+  const code = S.server.code, cur = new Map(loadAgenda(code).map(e => [e.id, e])), news = []; let ch = false;
+  for (const raw of list.slice(0, 60)) {
+    const e = sanitizeEv(raw); if (!e || S.server.bans.some(b => b.u === e.uid)) continue;
+    let o = cur.get(e.id);
+    if (!o || (!o.del && o.s !== e.s && (e.del || e.at > o.at))) {
+      const who = await uidOf(keyJwk(e.k));
+      if ((who === e.uid || (e.del && isAdminUid(who))) && (!o || o.uid === e.uid) && await verifyObj(evBody(e, code), e.s, keyJwk(e.k))) {
+        if (!e.del && e.uid !== S.uid && Date.now() - e.at < 6e5) news.push([e, !o]);
+        o = { ...e, r: o ? o.r : {} }; cur.set(e.id, o); ch = true;
+      }
+    }
+    if (!o || o.del) continue;
+    for (const [u, x] of Object.entries(e.r)) {
+      const old = o.r[u]; if (old && old.at >= x.at) continue;
+      if (await uidOf(keyJwk(x.k)) === u && await verifyObj(rsBody(e.id, u, x, code), x.s, keyJwk(x.k))) { o.r[u] = x; ch = true; }
+    }
+  }
+  if (!ch) return false;
+  store(agKey(code), JSON.stringify([...cur.values()])); renderAgenda();
+  for (const [e, isNew] of news) { const t = `${e.name} ${isNew ? 'marcou' : 'alterou'}: ${e.title}, ${agWhen(e.when)}`; sys('📅 ' + t); if (S.notif.agenda) notify('Agenda de jogatina', t, 'ag-' + e.id); }
+  return true;
+}); }
+// Mudança feita por mim: grava, mostra e manda para o porteiro
+function changeAgenda(fn){ return agRun(async () => {
+  if (!S.key) { toast('Este navegador não permite assinar a agenda'); return; }
+  const code = S.server.code, l = loadAgenda(code); if (await fn(l, code) === false) return;
+  store(agKey(code), JSON.stringify(l)); renderAgenda(); agSent = 0; healMesh();
+}); }
+const signEv = async (e, code) => { e.k = keyStr(); e.s = await signObj(evBody(e, code)); return e; };
+function answerEv(id, v){
+  if (S.notif.agenda && v !== 'n' && 'Notification' in window && Notification.permission === 'default') askNotifPermission();
+  return changeAgenda(async (l, code) => {
+    const e = l.find(x => x.id === id); if (!e || e.del) return false;
+    const x = { v, name: S.name, at: Math.max(Date.now(), ((e.r[S.uid] || {}).at || 0) + 1) };
+    x.k = keyStr(); x.s = await signObj(rsBody(id, S.uid, x, code)); e.r[S.uid] = x;
+  });
+}
+function cancelEv(id){
+  const e = loadAgenda(S.server.code).find(x => x.id === id); if (!e || !confirm(`Cancelar “${e.title}” para todo mundo?`)) return;
+  return changeAgenda(async (l, code) => { const o = l.find(x => x.id === id); if (!o || o.del) return false; o.del = 1; o.at = Math.max(Date.now(), o.at + 1); await signEv(o, code); });
+}
+async function saveEv(){
+  const title = line($('#agTitle').value, 60), when = new Date($('#agWhen').value).getTime(), game = line($('#agGame').value, 40), edit = agEdit;
+  if (!title || !(when > 0)) return toast('Preencha o nome e o dia');
+  if (when < Date.now()) return toast('Esse horário já passou');
+  if (when > Date.now() + 180 * 864e5) return toast('Marque para os próximos 6 meses');
+  let id = edit;
+  await changeAgenda(async (l, code) => {
+    const o = l.find(x => x.id === edit);
+    if (o) { Object.assign(o, { title, game, when, name: S.name, at: Math.max(Date.now(), o.at + 1) }); await signEv(o, code); return; }
+    if (l.filter(x => !x.del).length >= 30) { toast('A agenda está cheia (30 jogatinas)'); return false; }
+    id = S.uid.slice(0, 6) + '-' + Date.now().toString(36) + rnd4();
+    l.push(await signEv({ id, uid: S.uid, name: S.name, title, game, when, at: Date.now(), r: {} }, code));
+  });
+  if (!edit) await answerEv(id, 's');
+  resetEvForm();
+}
+let agEdit = '';
+const localInput = ts => { const d = new Date(ts); return new Date(ts - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+function resetEvForm(){
+  agEdit = ''; $('#agTitle').value = ''; $('#agGame').value = S.game.name || '';
+  const d = new Date(); d.setHours(21, 0, 0, 0); if (d.getTime() < Date.now() + 36e5) d.setDate(d.getDate() + 1);
+  $('#agWhen').value = localInput(d.getTime()); $('#agFormTitle').textContent = 'Marcar uma jogatina'; $('#agSave').textContent = 'Marcar'; $('#agCancelEdit').classList.add('hidden');
+}
+function agWhen(ts){
+  const d = new Date(ts), day = x => new Date(x).toDateString(), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (day(ts) === day(Date.now())) return 'hoje, ' + h;
+  const am = new Date(); am.setDate(am.getDate() + 1); if (day(ts) === am.toDateString()) return 'amanhã, ' + h;
+  return d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ', ' + h;
+}
+function renderAgenda(){
+  if (!S.server) return;
+  const l = loadAgenda(S.server.code).filter(e => !e.del && e.when > Date.now() - 2 * 3600e3), n = l[0], going = e => Object.values(e.r).filter(x => x.v === 's').length;
+  setHtml($('#agendaBox'), n ? `<span>📅 <b>${esc(agWhen(n.when))}</b> · ${esc(n.title)} · ${going(n)} ${going(n) === 1 ? 'vai' : 'vão'}</span>${l.length > 1 ? `<small>+${l.length - 1}</small>` : ''}` : '<span>📅 Marcar jogatina</span>');
+  $('#agendaBox').classList.toggle('soon', !!n && n.when - Date.now() < 36e5);
+  const names = (e, v) => Object.values(e.r).filter(x => x.v === v).map(x => esc(x.name)).join(', ');
+  setHtml($('#agList'), l.map(e => {
+    const me = (e.r[S.uid] || {}).v, b = (v, t) => `<button data-ans="${v}" class="${me === v ? 'on' : ''}" aria-pressed="${me === v}">${t}</button>`;
+    return `<div class="ev" data-ev="${esc(e.id)}"><div class="when">${esc(agWhen(e.when))}</div><h5>${esc(e.title)}</h5>${e.game ? gameLine(e.game) : ''}
+      <div class="who">Marcado por ${esc(e.name)}${names(e, 's') ? `<br>✅ Vão: ${names(e, 's')}` : ''}${names(e, 't') ? `<br>🤔 Talvez: ${names(e, 't')}` : ''}${names(e, 'n') ? `<br>❌ Não vão: ${names(e, 'n')}` : ''}</div>
+      <div class="row">${b('s', 'Vou')}${b('t', 'Talvez')}${b('n', 'Não vou')}<button data-ics title="Baixar para o calendário do celular ou do PC">📆 Calendário</button>${e.uid === S.uid ? '<button data-evedit>Editar</button>' : ''}${e.uid === S.uid || amAdmin() ? '<button data-evdel>Cancelar jogatina</button>' : ''}</div></div>`;
+  }).join('') || '<div class="tip">Nada marcado ainda.</div>');
+}
+function evIcs(e){
+  const f = ts => new Date(ts).toISOString().replace(/[-:]|\.\d+/g, ''), x = s => s.replace(/[\\;,]/g, '\\$&').replace(/[\r\n]+/g, ' ');
+  const s = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Telao//PT', 'BEGIN:VEVENT', `UID:${e.id}@telao`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(e.when)}`, `DTEND:${f(e.when + 2 * 36e5)}`, `SUMMARY:${x(e.title + (e.game ? ' (' + e.game + ')' : ''))}`, `DESCRIPTION:${x('Telão: ' + location.origin)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Jogatina', 'TRIGGER:-PT15M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/calendar' })); a.download = `jogatina-${slug(e.title) || 'telao'}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+// Lembretes de todos os servidores salvos: 15 min antes e na hora
+function agTick(){
+  const now = Date.now(), done = loadJson('telao-agdone', {}) || {}; let ch = false;
+  for (const k of Object.keys(done)) if (!(done[k] > now - 2 * 864e5)) { delete done[k]; ch = true; }
+  if (S.notif.agenda) for (const srv of loadServers()) for (const e of loadAgenda(srv.code)) {
+    const v = (e.r[S.uid] || {}).v; if (e.del || (v !== 's' && v !== 't')) continue;
+    const left = e.when - now, st = left > 0 && left <= 15 * 60e3 ? 'a' : left <= 0 && left > -10 * 60e3 ? 'b' : ''; if (!st) continue;
+    const key = e.id + st + e.when; if (done[key]) continue; done[key] = now; ch = true;
+    const t = st === 'a' ? `${e.title} começa em ${Math.max(1, Math.round(left / 60e3))} min` : `${e.title} é agora!`;
+    sys('📅 ' + t); toast('📅 ' + t); beep('join'); notify(t, `${srv.name}${e.game ? ' · ' + e.game : ''}`, 'agr-' + key);
+  }
+  if (ch) store('telao-agdone', JSON.stringify(done));
+  renderAgenda();
+}
+// O código do servidor mudou: reassina as minhas jogatinas para o código novo (as dos outros chegam por eles)
+async function moveAgenda(from, to){
+  try {
+    const l = loadAgenda(from).filter(e => e.uid === S.uid && !e.del); if (!l.length || !S.key) return;
+    for (const e of l) { const x = e.r[S.uid]; await signEv(e, to); e.r = {}; if (x) { x.k = keyStr(); x.s = await signObj(rsBody(e.id, S.uid, x, to)); e.r[S.uid] = x; } }
+    store(agKey(to), JSON.stringify(l));
+  } catch (e) { console.warn('agenda', e); }
+}
+function wireAgenda(){
+  $('#agendaBox').onclick = () => { resetEvForm(); renderAgenda(); $('#agenda').classList.remove('hidden'); };
+  $('#agClose').onclick = () => $('#agenda').classList.add('hidden');
+  $('#agCancelEdit').onclick = resetEvForm;
+  $('#agForm').onsubmit = e => { e.preventDefault(); saveEv(); };
+  $('#agList').onclick = ev => {
+    const box = ev.target.closest('[data-ev]'), b = ev.target.closest('button'); if (!box || !b) return;
+    const id = box.dataset.ev, e = loadAgenda(S.server.code).find(x => x.id === id); if (!e) return;
+    if (b.dataset.ans) return answerEv(id, b.dataset.ans);
+    if ('ics' in b.dataset) return evIcs(e);
+    if ('evdel' in b.dataset) return cancelEv(id);
+    if ('evedit' in b.dataset) { agEdit = id; $('#agTitle').value = e.title; $('#agGame').value = e.game; $('#agWhen').value = localInput(e.when); $('#agFormTitle').textContent = 'Editar jogatina'; $('#agSave').textContent = 'Salvar'; $('#agCancelEdit').classList.remove('hidden'); $('#agTitle').focus(); }
+  };
 }
 
 /* ---------- Versão nova ---------- */
@@ -1926,6 +2138,7 @@ function onKeyDown(e){
   }
   if (typing && !c.includes('Ctrl') && !c.includes('Alt')) return;
   if (c === S.keys.mute) { e.preventDefault(); toggleMute(); }
+  else if (c === S.keys.clip) { e.preventDefault(); clipHotkey(); }
   else if (c === S.keys.deaf) { e.preventDefault(); toggleDeaf(); }
   else if (c === S.keys.share) { e.preventDefault(); S.screen ? stopShare() : startShare(); }
 }
@@ -2052,6 +2265,7 @@ function wantOf(w){
   else if (!S.adapt) h = 0;
   else if (document.hidden) h = 180;
   else h = Math.max(180, Math.min(v.clientHeight, v.clientWidth * 9 / 16) * devicePixelRatio);
+  if (w.tile._clip && h) h = Math.max(h, 720);   // clipe não pode sair minúsculo só porque a janela está pequena
   if (w.cap) h = h ? Math.min(h, w.cap) : w.cap;
   return Math.round(h);
 }
@@ -2086,6 +2300,145 @@ function retuneAll(){
   clearTimeout(retuneT);
   retuneT = setTimeout(() => { if (S.screen) for (const c of S.screenCalls.values()) applyBitrate(c, S.screenQ || computeQ()); }, 1000);
 }
+/* ---------- Clipes: últimos 30 segundos ----------
+   Um MediaRecorder por vídeo; os blocos do WebM ficam na memória e os velhos são descartados até o último quadro-chave.
+   Ao salvar, monta-se um WebM novo com tempo zerado, duração e índice (Cues). */
+const CLIP_MIME = 'video/webm;codecs=vp8,opus';
+const canClip = typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(CLIP_MIME) && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+let clipSecs = 30;
+const CLIP_BYTES = 90e6;
+// Lê um elemento EBML em p: {id, size, head} ou null se faltam bytes. size -1 = desconhecido
+function ebmlAt(b, p){
+  if (p >= b.length || !b[p]) { if (p < b.length) throw new Error('webm'); return null; }
+  const il = Math.clz32(b[p]) - 23; if (il > 4) throw new Error('webm');
+  if (p + il >= b.length) return null;
+  let id = 0; for (let i = 0; i < il; i++) id = id * 256 + b[p + i];
+  const q = p + il; if (!b[q]) throw new Error('webm');
+  const sl = Math.clz32(b[q]) - 23; if (q + sl > b.length) return null;
+  let size = b[q] & (0xff >> sl), ones = size === (0xff >> sl);
+  for (let i = 1; i < sl; i++) { size = size * 256 + b[q + i]; ones = ones && b[q + i] === 255; }
+  return { id, size: ones ? -1 : size, head: il + sl };
+}
+function ebmlKids(b){ const o = []; let p = 0; while (p < b.length) { const e = ebmlAt(b, p); if (!e || e.size < 0) break; o.push({ id: e.id, d: b.subarray(p + e.head, p + e.head + e.size) }); p += e.head + e.size; } return o; }
+const uintOf = b => { let n = 0; for (const x of b) n = n * 256 + x; return n; };
+function clipBuffer(){
+  const S2 = { ebml: null, tracks: null, vt: 0, blocks: [], bytes: 0, left: new Uint8Array(0), base: 0 };
+  const block = (b, key) => {
+    const e = b[0] & 0x80 ? 1 : 2, tr = e === 1 ? b[0] & 0x7f : ((b[0] & 0x3f) << 8) | b[1];
+    const rel = (b[e] << 8 | b[e + 1]) << 16 >> 16, d = b.slice(e + 3);
+    S2.blocks.push({ t: S2.base + rel, tr, key: key == null ? !!(b[e + 2] & 0x80) : key, d }); S2.bytes += d.length;
+  };
+  S2.feed = chunk => {
+    const b = new Uint8Array(S2.left.length + chunk.length); b.set(S2.left); b.set(chunk, S2.left.length);
+    let p = 0;
+    for (;;) {
+      const e = ebmlAt(b, p); if (!e) break;
+      if (e.id === 0x18538067 || e.id === 0x1F43B675) { p += e.head; continue; }   // Segment e Cluster: entra
+      if (e.size < 0) throw new Error('webm');
+      const end = p + e.head + e.size; if (end > b.length) break;
+      const d = b.subarray(p + e.head, end);
+      if (e.id === 0x1A45DFA3) S2.ebml = b.slice(p, end);
+      else if (e.id === 0x1654AE6B) {
+        S2.tracks = b.slice(p, end);
+        for (const t of ebmlKids(d)) if (t.id === 0xAE) { const k = ebmlKids(t.d), g = id => { const x = k.find(y => y.id === id); return x ? uintOf(x.d) : 0; }; if (g(0x83) === 1) S2.vt = g(0xD7); }
+      }
+      else if (e.id === 0xE7) S2.base = uintOf(d);
+      else if (e.id === 0xA3) block(d);
+      else if (e.id === 0xA0) { const k = ebmlKids(d), x = k.find(y => y.id === 0xA1); if (x) block(x.d, !k.some(y => y.id === 0xFB)); }
+      p = end;
+    }
+    S2.left = b.slice(p); S2.trim();
+  };
+  S2.startFor = ms => {   // índice do quadro-chave de onde começar para ter pelo menos ms
+    const L = S2.blocks, end = L.length ? L[L.length - 1].t : 0; let best = -1;
+    for (let i = 0; i < L.length; i++) if (L[i].tr === S2.vt && L[i].key) { if (best >= 0 && L[i].t > end - ms) break; best = i; }
+    return best;
+  };
+  S2.trim = () => {
+    const drop = n => { for (const x of S2.blocks.splice(0, n)) S2.bytes -= x.d.length; };
+    const i = S2.startFor(clipSecs * 1000 + 1500); if (i > 0) drop(i);
+    while (S2.bytes > CLIP_BYTES) { const n = S2.blocks.findIndex((x, i) => i > 0 && x.tr === S2.vt && x.key); if (n < 0) { drop(S2.blocks.length); break; } drop(n); }
+  };
+  return S2;
+}
+function buildClip(buf){
+  const i = buf.startFor(clipSecs * 1000); if (i < 0 || !buf.ebml || !buf.tracks) return null;
+  const L = buf.blocks.slice(i), t0 = L[0].t, dur = Math.max(...L.slice(-20).map(x => x.t)) - t0; if (dur < 1000) return null;
+  const idb = id => { const o = []; while (id) { o.unshift(id & 255); id = Math.floor(id / 256); } return o; };
+  const num = (n, w) => { const o = new Array(w); for (let k = w - 1; k >= 0; k--) { o[k] = n % 256; n = Math.floor(n / 256); } return o; };
+  const len = parts => parts.reduce((a, x) => a + x.length, 0);
+  const el = (id, ...parts) => [Uint8Array.from([...idb(id), 1, ...num(len(parts), 7)]), ...parts];
+  const txt = s => new TextEncoder().encode(s), u = (n, w = 8) => Uint8Array.from(num(n, w));
+  const fl = new Uint8Array(8); new DataView(fl.buffer).setFloat64(0, dur);
+  const info = el(0x1549A966, ...el(0x2AD7B1, u(1000000, 4)), ...el(0x4489, fl), ...el(0x4D80, txt('Telao')), ...el(0x5741, txt('Telao')));
+  const clusters = []; let cur = null;
+  for (const b of L) {
+    const t = Math.max(0, b.t - t0), vk = b.tr === buf.vt && b.key;
+    if (!cur || vk || t - cur.t > 5000 || t < cur.t - 30000) { cur = { t, key: vk, parts: el(0xE7, u(t)) }; clusters.push(cur); }
+    const rel = (t - cur.t) & 0xffff;
+    cur.parts.push(...el(0xA3, Uint8Array.from([0x80 | b.tr, rel >> 8, rel & 255, b.key ? 0x80 : 0]), b.d));
+  }
+  const cl = clusters.map(c => el(0x1F43B675, ...c.parts));
+  const cues = off => el(0x1C53BB6B, ...clusters.flatMap((c, k) => c.key ? el(0xBB, ...el(0xB3, u(c.t)), ...el(0xB7, ...el(0xF7, u(buf.vt, 1)), ...el(0xF1, u(off[k])))) : []));
+  let pos = len(info) + buf.tracks.length + len(cues(clusters.map(() => 0)));
+  const off = cl.map(c => { const p = pos; pos += len(c); return p; });
+  return { blob: new Blob([buf.ebml, ...el(0x18538067, ...info, buf.tracks, ...cues(off), ...cl.flat())], { type: 'video/webm' }), dur };
+}
+const clipRecs = new Set();
+const clipKey = st => st.getTracks().filter(x => x.readyState === 'live').map(x => x.id).join();
+function startClip(t, stream){
+  const tracks = stream.getTracks().filter(x => x.readyState === 'live'); if (!tracks.some(x => x.kind === 'video')) return;
+  const c = { t, stream, key: clipKey(stream), buf: clipBuffer(), chain: Promise.resolve(), at: Date.now() };
+  try {
+    c.mr = new MediaRecorder(new MediaStream(tracks), { mimeType: CLIP_MIME, videoBitsPerSecond: Math.min(10000, Math.max(4000, computeQ().kbps)) * 1000, audioBitsPerSecond: 128000, videoKeyFrameIntervalDuration: 1000 });
+    c.mr.ondataavailable = e => { c.chain = c.chain.then(async () => { if (e.data.size) c.buf.feed(new Uint8Array(await e.data.arrayBuffer())); }).catch(x => { console.warn('clipe', x); c.dead = true; }); };
+    c.mr.onerror = () => { c.dead = true; };
+    c.mr.start(1000);
+  } catch (e) { console.warn('clipe', e); c.dead = true; }
+  t._clip = c; clipRecs.add(c);
+}
+function stopClip(c){ clipRecs.delete(c); if (c.t._clip === c) c.t._clip = null; try { c.mr && c.mr.state !== 'inactive' && c.mr.stop(); } catch {} c.buf.blocks = []; }
+// Mantém um gravador por vídeo aberto; recomeça se a fonte mudou
+function syncClips(){
+  for (const c of [...clipRecs]) {
+    const st = c.t.querySelector('video').srcObject;
+    const gone = !S.clips || !c.t.isConnected || st !== c.stream || clipKey(st) !== c.key;
+    if (gone || ((c.dead || c.mr.state === 'inactive') && Date.now() - c.at > 10000)) stopClip(c);
+  }
+  for (const t of document.querySelectorAll('#tiles .tile')) {
+    const st = t.querySelector('video').srcObject;
+    if (S.clips && !t._clip && st) { startClip(t, st); if (t.id !== 'localTile') wantSoon(t.dataset.id); }
+    const b = t.querySelector('[data-act=clip]'); if (b) b.classList.toggle('rec', !!t._clip && !t._clip.dead);
+  }
+}
+function setClips(on){ S.clips = !!on && canClip; store('telao-clips', S.clips ? '1' : '0'); syncClips(); for (const id of S.watching.keys()) wantSoon(id); }
+let clipOut = null, clipBusy = false;
+async function saveClip(t){
+  if (!canClip) return toast('Este navegador não grava clipes');
+  if (!S.clips) {
+    if (confirm('Os clipes estão desligados. Ligar agora?\n\nO Telão passa a guardar os últimos 30 segundos dos vídeos abertos na memória deste PC. Usa um pouco mais de processador e internet.')) { setClips(true); toast('Clipes ligados. Daqui a pouco já dá para salvar com ✂️'); }
+    return;
+  }
+  const c = t._clip; if (!c || c.dead || clipBusy) return toast('O vídeo ainda não está pronto para clipe');
+  clipBusy = true;
+  try {
+    await new Promise(ok => { c.mr.addEventListener('dataavailable', ok, { once: true }); setTimeout(ok, 1500); try { c.mr.requestData(); } catch { ok(); } });
+    await c.chain;
+    const out = buildClip(c.buf); if (!out) return toast('Ainda não há vídeo suficiente. Tente em alguns segundos');
+    const local = t.id === 'localTile', m = local ? null : S.members.get(t.dataset.id), who = local ? S.name : m ? m.name : 'telao', game = local ? S.game.name : m ? m.game : '';
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    closeClip();
+    clipOut = { url: URL.createObjectURL(out.blob), name: ['telao', slug(who), slug(game), `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}h${p2(d.getMinutes())}m${p2(d.getSeconds())}`].filter(Boolean).join('-') + '.webm' };
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    $('#clipVideo').src = clipOut.url; setSink($('#clipVideo')); $('#clipModal').classList.remove('hidden');
+    $('#clipInfo').textContent = `${Math.round(out.dur / 1000)} segundos · ${(out.blob.size / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB · formato WebM (abre no Chrome, Edge, VLC e Discord).`;
+    if (!local) { const cn = S.conns.get(t.dataset.id); if (cn && cn.open) cn.send({ t: 'clip' }); }
+  } catch (e) { console.warn('clipe', e); toast('Não consegui montar o clipe'); }
+  finally { clipBusy = false; }
+}
+function closeClip(){ const v = $('#clipVideo'); v.pause(); v.removeAttribute('src'); v.load(); if (clipOut) URL.revokeObjectURL(clipOut.url); clipOut = null; $('#clipModal').classList.add('hidden'); }
+function clipHotkey(){ const t = $('#localTile') || document.querySelector('#tiles .tile.pinned') || document.querySelector('#tiles .tile'); if (t) saveClip(t); else toast('Nenhum vídeo aberto para clipe'); }
+
 /* ---------- Painel "por que está travando?" ---------- */
 const limSent = new Map();
 // Avisa quem assiste quando este PC ou esta internet é o gargalo
@@ -2402,6 +2755,7 @@ function makeTile(id, name, isLocal){
     <div class="bar">
       <span class="who" title="Arraste para mudar de lugar">${esc(name)}</span>
       ${isLocal ? '' : '<input type="range" min="0" max="1" step="0.05" value="1" title="Volume do jogo">'}
+      <button data-act="clip" title="Salvar clipe dos últimos 30 segundos" aria-label="Salvar clipe dos últimos 30 segundos">✂️</button>
       <button data-act="diag" title="Por que está travando?" aria-label="Por que está travando?">📊</button>
       <button data-act="pin" title="Destacar este vídeo" aria-label="Destacar este vídeo">📌</button>
       ${pip}
@@ -2415,6 +2769,7 @@ function makeTile(id, name, isLocal){
   v.ondblclick = () => toggleFs(t);
   v.onclick = () => { if (!isLocal && v.muted) { v.muted = false; v.play().catch(() => {}); } };
   t.querySelector('[data-act=fs]').onclick = () => toggleFs(t);
+  t.querySelector('[data-act=clip]').onclick = () => saveClip(t);
   t.querySelector('[data-act=diag]').onclick = () => toggleDiag(t);
   t.querySelector('[data-act=pin]').onclick = () => pinTile(t.dataset.id);
   const pb = t.querySelector('[data-act=pip]'); if (pb) pb.onclick = () => togglePip(v);
@@ -3000,6 +3355,7 @@ function computeQ(){
 }
 function loadPrefs(){
   Object.assign(S.qual, loadJson('telao-qual', {}) || {});
+  S.clips = canClip && load('telao-clips') === '1';
   { const g = load('telao-gate'); S.gate = g !== '' && +g >= -60 && +g <= -15 ? +g : -60; const d = +load('telao-duck'); S.duck = [1, .7, .45, .2].includes(d) ? d : .45; S.adapt = load('telao-adapt') !== '0'; }
   S.micId = load('telao-mic'); S.outId = load('telao-out');
   for (const [k, v] of Object.entries(loadJson('telao-vols', {}) || {})) if (+v >= 0 && +v <= 2) S.vol.set(k, +v);
@@ -3078,6 +3434,7 @@ function openSettings(focusSel){
   $('#avColor').value = (S.avatar && S.avatar.c) || '#14b8a6';
   renderAvatarPrefs(); renderSrvPicker(); renderAdminBox(); updateQInfo(); fillMics(); renderVolList(); renderKeyPrefs();
   $('#setPtt').checked = S.pttOn; $('#setMediaKey').checked = S.mediaKey;
+  $('#nAgenda').checked = S.notif.agenda; $('#setClips').checked = S.clips;
   $('#nVoice').checked = S.notif.voice; $('#nLive').checked = S.notif.live; $('#nMention').checked = S.notif.mention; $('#nMsg').checked = S.notif.msg;
   $('#settings').classList.remove('hidden');
   if (focusSel) { const el = $(focusSel); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }
@@ -3107,7 +3464,7 @@ function renderAdminBox(){
   $('#newCodeBtn').disabled = !adm;
 }
 function renderKeyPrefs(){
-  const L = { mute: 'Mutar / desmutar', deaf: 'Ensurdecer', share: 'Transmitir / parar', ptt: 'Tecla de apertar para falar' };
+  const L = { mute: 'Mutar / desmutar', deaf: 'Ensurdecer', share: 'Transmitir / parar', ptt: 'Tecla de apertar para falar', clip: 'Salvar clipe' };
   $('#keyPrefs').innerHTML = Object.entries(L).map(([k, l]) => `<div class="volRow"><span>${l}</span>
     <button class="keyBtn ${capturingKey === k ? 'cap' : ''}" data-key="${k}">${capturingKey === k ? 'Pressione…' : esc(S.keys[k] || 'nenhum')}</button></div>`).join('');
 }
@@ -3168,7 +3525,8 @@ function changeServerCode(){
   const nc = newCode();
   S.server.moved = nc; pushCfg();
   toast('Avisando todo mundo… (alguns segundos)');
-  setTimeout(() => {
+  setTimeout(async () => {
+    await moveAgenda(S.server.code, nc);
     removeServer(S.server.code);
     upsertServer(sanitizeServer({ ...S.server, code: nc, moved: '', ts: Date.now() }));
     goServer(nc, S.ch);
@@ -3296,6 +3654,11 @@ function wireUi(){
   $('#setMic').onchange = () => { S.micId = $('#setMic').value; store('telao-mic', S.micId); replaceMic(); if (micTest) startMicTest(); };
   $('#micTestBtn').onclick = () => micTest ? stopMicTest() : startMicTest();
   $('#setGate').oninput = () => { setGate(+$('#setGate').value); showGate(); };
+  document.body.classList.toggle('noClip', !canClip);
+  $('#setClips').onchange = () => setClips($('#setClips').checked);
+  $('#clipClose').onclick = closeClip;
+  $('#clipSave').onclick = () => { if (!clipOut) return; const a = document.createElement('a'); a.href = clipOut.url; a.download = clipOut.name; a.click(); };
+  wireAgenda();
   $('#setDuck').onchange = () => { S.duck = +$('#setDuck').value; store('telao-duck', S.duck); };
   $('#setAdapt').onchange = () => { S.adapt = $('#setAdapt').checked; store('telao-adapt', S.adapt ? '1' : '0'); for (const id of S.watching.keys()) sendWant(id); };
   $('#exportData').onclick = () => {
@@ -3323,7 +3686,7 @@ function wireUi(){
     if ($(id).checked && !(await askNotifPermission())) { $(id).checked = false; return; }
     S.notif[key] = $(id).checked; store('telao-notif', JSON.stringify(S.notif));
   };
-  notifBox('#nVoice', 'voice'); notifBox('#nLive', 'live'); notifBox('#nMention', 'mention'); notifBox('#nMsg', 'msg');
+  notifBox('#nVoice', 'voice'); notifBox('#nLive', 'live'); notifBox('#nMention', 'mention'); notifBox('#nMsg', 'msg'); notifBox('#nAgenda', 'agenda');
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('keyup', onKeyUp, true);
   // chat

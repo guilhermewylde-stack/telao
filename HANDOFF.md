@@ -150,3 +150,11 @@ Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apo
 
 ## v20 — Chave do TURN fora do código
 - Removido o endereço direto da Metered; só `api/turn`, com uma segunda tentativa. A chave antiga continua no histórico do Git, por isso precisa ser apagada na Metered.
+
+## v21 — Clipes e agenda
+- **Clipes** (`telao-clips`, desligado por padrão, só no computador): `syncClips()` mantém um `MediaRecorder` (WebM VP8+Opus) por vídeo aberto. `clipBuffer()` lê o WebM e guarda os blocos na memória, descartando até o quadro-chave anterior aos últimos 30 s (teto de 90 MB por vídeo); `buildClip()` monta um WebM novo com duração e índice. O clipe pode sair alguns segundos maior que 30, porque só começa em quadro-chave.
+- Só o som da transmissão entra no clipe; vozes não são gravadas (decisão de privacidade). Quem transmite vê "Fulano salvou um clipe da sua transmissão".
+- Com clipes ligados, quem assiste pede no mínimo 720p, mesmo com a janela pequena ou escondida. Codificação é no processador. H.264 pela placa foi testado e descartado: o Chrome gera MKV, que abre em poucos lugares.
+- **Agenda** (`telao-agenda:<servidor>`): jogatinas (`evBody`) e respostas (`rsBody`) assinadas por quem fez; cancelar vale para o autor ou admin e não tem volta. O porteiro manda o resumo `agh` no `peers`; se difere, as listas são trocadas (`{t:'agenda', list}`) e juntadas por `mergeAgenda()`. Some 12 h depois do horário.
+- Lembretes: `agTick()` (15 min antes e na hora, em todos os servidores salvos), só com o Telão aberto; `evIcs()` gera arquivo de calendário.
+- Trocar o código do servidor leva só as jogatinas de quem estava online (`moveAgenda`), e as respostas dos outros se perdem.
