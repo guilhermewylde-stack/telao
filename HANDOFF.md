@@ -109,3 +109,13 @@ Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apo
 - **Fotos em todos os canais**: cache local por uid em `telao-photos` (máx. 60). O `list` ao porteiro leva `ph` (hash da foto); quem vê alguém com `ph` que não tem no cache abre conexão temporária `metadata.kind='photo'` e recebe `{t:'photo', av}`. `avFor(av, uid, ph)` decide o que mostrar (lista de outros canais, pendentes e histórico do chat).
 - **Reações**: `{t:'react', mid, e, on}`; ficam na mensagem do histórico (`r: {emoji: [uids]}`), sincronizadas junto com o `hist` (união). Emojis permitidos em `REACTS`.
 - **Digitando…**: `{t:'typing'}` no máximo a cada 3 s; some após 5 s ou quando a mensagem chega.
+
+## v16 — Correções de voz, vídeo e segurança dos dados
+- **Voz se religa sozinha**: `healVoice()` (a cada 2 s) liga para quem está na voz e sem chamada. Antes, trocar de canal ou cair a conexão deixava as pessoas "na voz" sem áudio. Quem tem o menor id liga; o outro só liga depois de ~8 s.
+- Trocar de canal mantém mutado/ensurdecido e respeita o silêncio imposto por admin.
+- **Transmissão se religa**: `healStreams()` pede o vídeo de novo (até 6 vezes) se a chamada cair e a pessoa seguir ao vivo; `resumeWatch` volta a assistir quando a pessoa reconecta.
+- **Importação por link** (`#import=`): pede confirmação (exceto vindo do github.io) e, se já existe identidade no navegador, só soma servidores e histórico. Restaurar por arquivo pergunta antes de trocar a identidade.
+- **Relógio**: configuração com data mais de 1 h no futuro é recusada (`newerCfg`), e editar sempre gera data maior que a atual.
+- **Interface**: `setHtml()` só mexe no DOM quando o conteúdo muda; as barrinhas de rede são atualizadas à parte (`updateNet`).
+- PeerJS passou a ser servido do próprio site (`lib/`).
+- **Testes**: `cd tests && npm install && npx playwright install chromium && npm test`.

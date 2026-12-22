@@ -1,0 +1,7 @@
+{
+  "name": "telao-testes",
+  "private": true,
+  "description": "Testes do Telão com navegadores reais e um servidor PeerJS local",
+  "scripts": { "test": "node --test --test-force-exit --test-concurrency=3 *.test.js" },
+  "dependencies": { "peer": "^1.0.2", "playwright": "^1.50.0" }
+}

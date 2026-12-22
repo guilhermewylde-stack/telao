@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="lib/peerjs-1.5.4.min.js"></script>
 <style>
   /* ---------- Temas ---------- */
   :root{
@@ -198,6 +198,8 @@
   .reactPick button{background:none;border:0;font-size:19px;cursor:pointer;padding:2px 4px;border-radius:6px;color:var(--txt)}
   .reactPick button:hover{background:var(--panel2)}
   #typing{min-height:16px;font-size:12px;color:var(--mut);padding:0 10px 2px;font-style:italic}
+  .netSlot{display:inline-flex;gap:2px;align-items:center}
+  .netSlot:empty{display:none}
   .net{display:inline-flex;align-items:flex-end;gap:1px;height:12px;cursor:help}
   .net i{display:block;width:3px;background:var(--line);border-radius:1px}
   .net i:nth-child(1){height:4px}.net i:nth-child(2){height:8px}.net i:nth-child(3){height:12px}
@@ -475,7 +477,7 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 15;   // aumente a cada atualização publicada
+const APP_VERSION = 16;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
@@ -856,10 +858,13 @@ async function unpackData(str){
   return JSON.parse(json);
 }
 // Junta com o que já existe aqui: identidade e preferências vêm do antigo; servidores e histórico se somam
-function importData(obj){
-  if (!obj || obj.app !== 'telao' || typeof obj.data !== 'object') throw new Error('arquivo inválido');
+// mergeOnly: só soma servidores e histórico (não toca em identidade, apelido nem preferências)
+function importData(obj, { mergeOnly = false, keepId = false } = {}){
+  if (!obj || obj.app !== 'telao' || !obj.data || typeof obj.data !== 'object') throw new Error('arquivo inválido');
   for (const [k, v] of Object.entries(obj.data)) {
     if (!k.startsWith('telao') || typeof v !== 'string') continue;
+    if (mergeOnly && k !== 'telao-servers' && !k.startsWith('telao-hist:')) continue;
+    if (keepId && k === 'telao-id') continue;
     const cur = localStorage.getItem(k);
     try {
       if (k === 'telao-servers' && cur) {
@@ -875,14 +880,16 @@ function importData(obj){
     } catch { if (cur == null) localStorage.setItem(k, v); }
   }
 }
+const OLD_HOME = 'https://guilhermewylde-stack.github.io';
 async function maybeMoveHome(){
   if (!CONFIG.NEW_HOME) return false;
   let target; try { target = new URL(CONFIG.NEW_HOME); } catch { return false; }
   if (target.origin === location.origin || !location.hostname.endsWith('github.io')) return false;
   document.body.innerHTML = '<div style="height:100vh;display:flex;align-items:center;justify-content:center;font:16px Segoe UI,sans-serif;color:#ebe8e1;background:#0b0c12;text-align:center;padding:20px">O Telão mudou de endereço.<br>Levando seus servidores e configurações para <b style="color:#8b7cf6">&nbsp;' + target.host + '</b>…</div>';
   let pk = ''; try { pk = await packData(); } catch {}
-  const h = location.hash.slice(1);
-  const hash = (h && h.includes('=') ? h + '&' : '') + (pk ? 'import=' + pk : '');
+  const hp = new URLSearchParams(location.hash.slice(1)); hp.delete('import');   // nunca repassa um import que veio no link
+  const h = hp.get('s') ? hp.toString() : '';
+  const hash = (h ? h + '&' : '') + (pk ? 'import=' + pk : '');
   location.replace(target.origin + target.pathname.replace(/\/?$/, '/') + (hash ? '#' + hash : ''));
   return true;
 }
@@ -890,7 +897,15 @@ async function maybeImportFromHash(){
   const h = location.hash.slice(1); if (!h.includes('import=')) return;
   const hp = new URLSearchParams(h); const imp = hp.get('import'); hp.delete('import');
   history.replaceState(null, '', location.pathname + location.search + (hp.toString() ? '#' + hp.toString() : ''));
-  try { importData(await unpackData(imp)); S._imported = true; } catch (e) { console.warn('importar', e); }
+  try {
+    const obj = await unpackData(imp);
+    let fromOld = false; try { fromOld = new URL(document.referrer).origin === OLD_HOME; } catch {}
+    const mine = !!load('telao-id');
+    if (!fromOld && !confirm('Este link traz dados do Telão (servidores e histórico' + (mine ? '' : ', apelido e identidade') + ').\n\nSó aceite se foi você quem gerou. Importar?')) return;
+    // Quem já tem identidade aqui nunca a perde por causa de um link
+    importData(obj, { mergeOnly: mine });
+    S._imported = !mine;
+  } catch (e) { console.warn('importar', e); }
 }
 
 async function boot(){
@@ -1018,7 +1033,7 @@ async function start(){
   if (typeof Peer === 'undefined') { alert('Não consegui carregar a biblioteca de conexão (PeerJS). Verifique a internet.'); return; }
 
   S.peer = new Peer(CONFIG.PEER_OPTIONS);
-  rebuildChat();
+  rebuildChat(true);
   S.peer.on('open', id => {
     S.myId = id;
     S.members.set(id, meMember());
@@ -1055,6 +1070,7 @@ async function start(){
 
   setInterval(heartbeat, 4000);
   setInterval(healMesh, 5000);
+  setInterval(() => { healVoice(); healStreams(); }, 2000);
   setInterval(meterTick, 120);
 }
 
@@ -1086,6 +1102,10 @@ async function resignIfNeeded(){
   if (!ok) pushCfg();
 }
 
+// Vence a configuração mais nova, mas uma data muito no futuro (relógio errado ou má-fé) não conta
+const TS_SLACK = 3600e3;
+const tsFuture = ts => ts > Date.now() + TS_SLACK;
+const newerCfg = (nw, cur) => !tsFuture(nw.ts) && (nw.ts > cur.ts || tsFuture(cur.ts));
 // Uma configuração nova só vale se for assinada por quem tem permissão
 async function cfgAllowed(cur, nw){
   if (!nw.sig || !nw.by) return !cur.owner && !nw.owner && !nw.admins.length && !nw.bans.length && !nw.lock;
@@ -1119,8 +1139,8 @@ function setupDir(dp){
       S.dirConns.set(c.peer, c);
       c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av), ph: /^[0-9a-z]{1,10}$/.test(d.ph || '') ? d.ph : '', uid: String(d.uid || '').slice(0, 18) };
       const cf = sanitizeServer(d.cfg);
-      if (cf && cf.code === S.server.code && (!S.dirCfg || cf.ts > S.dirCfg.ts) && (!cf.sig || cf.sig !== S.dirRejected)) {
-        cfgAllowed(S.dirCfg, cf).then(ok => { if (ok && cf.ts > S.dirCfg.ts) S.dirCfg = cf; else if (!ok) S.dirRejected = cf.sig || ''; });
+      if (cf && cf.code === S.server.code && (!S.dirCfg || newerCfg(cf, S.dirCfg)) && (!cf.sig || cf.sig !== S.dirRejected)) {
+        cfgAllowed(S.dirCfg, cf).then(ok => { if (ok && newerCfg(cf, S.dirCfg)) S.dirCfg = cf; else if (!ok) S.dirRejected = cf.sig || ''; });
       }
       replyPeers(c);
     });
@@ -1186,10 +1206,10 @@ function setStatus(ok, txt){
 let lastRejectedSig = '';
 async function adoptCfg(raw){
   const c = sanitizeServer(raw);
-  if (!c || !S.server || c.code !== S.server.code || !(c.ts > S.server.ts) || (c.sig && c.sig === lastRejectedSig)) return;
+  if (!c || !S.server || c.code !== S.server.code || !newerCfg(c, S.server) || (c.sig && c.sig === lastRejectedSig)) return;
   const cur = S.server;
   if (!(await cfgAllowed(cur, c))) { lastRejectedSig = c.sig || ''; return; }
-  if (!(c.ts > S.server.ts)) return;
+  if (!newerCfg(c, S.server)) return;
   const nameChanged = c.name !== cur.name || c.icon !== cur.icon;
   S.server = c; upsertServer(c);
   if (S.uid && c.bans.some(b => b.u === S.uid)) {
@@ -1214,7 +1234,7 @@ async function adoptCfg(raw){
   render();
 }
 async function pushCfg(){
-  S.server.ts = Date.now();
+  S.server.ts = tsFuture(S.server.ts) ? Date.now() : Math.max(Date.now(), S.server.ts + 1);
   await signCfgInto(S.server);
   upsertServer(S.server);
   broadcast({ t: 'cfg', cfg: S.server });
@@ -1361,23 +1381,23 @@ async function onMenuAction(act, arg){
 /* ---------- Canais ---------- */
 function switchChannel(ch){
   if (!S.server.channels.some(c => c.id === ch) || ch === S.ch) return;
-  const wasVoice = S.inVoice;
+  const keep = S.inVoice ? { muted: S.muted, deaf: S.deaf } : null;
   stopShare(true);
   if (S.inVoice) leaveVoice(true);
   for (const id of [...S.watching.keys()]) stopWatching(id, false);
   broadcast({ t: 'bye' });
   const old = [...S.conns.values()];
-  S.conns.clear(); S.lastSeen.clear(); S.pending.clear(); S.tries.clear();
+  S.conns.clear(); S.lastSeen.clear(); S.pending.clear(); S.tries.clear(); resumeWatch.clear();
   old.forEach(c => { try { c.close(); } catch {} });
   for (const id of [...S.members.keys()]) if (id !== S.myId) S.members.delete(id);
   S.ch = ch; saveLast(); setHash();
   if (S.myId) S.members.set(S.myId, meMember());
   S.histAsked = false; S.sysLines = [];
-  rebuildChat();
+  rebuildChat(true);
   sys(`Você entrou em #${chName(ch)}`);
   healMesh();
   for (const [id, p] of S.known) if (p.ch === S.ch) connectTo(id);
-  if (wasVoice) joinVoice();
+  if (keep) joinVoice(keep);
   render();
 }
 function addChannel(){
@@ -1479,6 +1499,8 @@ function onData(id, d, conn){
       if (isNew) {
         sys(`${name} entrou no canal`); beep('join');
         if ((+d.v || 0) < APP_VERSION) sys(`${name} está com uma versão antiga do Telão. Peça para dar Ctrl+F5.`);
+        const rw = resumeWatch.get(id); resumeWatch.delete(id);
+        if (rw && d.live && Date.now() - rw < 120000) watch(id);
       }
       render(); break;
     }
@@ -1512,12 +1534,14 @@ function onData(id, d, conn){
     case 'admin': handleAdmin(d); break;
     case 'watch':   if (S.screen) sendScreenTo(id); break;
     case 'unwatch': closeScreenCall(id); break;
-    case 'bye':     removeMember(id); break;
+    case 'bye':     removeMember(id, true); break;
   }
 }
 
-function removeMember(id){
+const resumeWatch = new Map();   // caiu enquanto eu assistia: id -> hora; volta sozinho quando reconectar
+function removeMember(id, bye){
   if (id === S.myId) return;
+  if (S.watching.has(id) && !bye) resumeWatch.set(id, Date.now()); else resumeWatch.delete(id);
   const m = S.members.get(id);
   const c = S.conns.get(id);
   S.conns.delete(id); S.lastSeen.delete(id);
@@ -1541,10 +1565,18 @@ function heartbeat(){
 function micConstraints(){
   return { deviceId: S.micId ? { ideal: S.micId } : undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 }
-async function joinVoice(){
+let joiningVoice = false;
+// keep = {muted, deaf}: mantém o estado ao trocar de canal
+async function joinVoice(keep){
+  if (S.inVoice || joiningVoice) return;
+  joiningVoice = true;
   try { S.mic = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(), video: false }); fillMics(); }
   catch (e) { alert('Não consegui acessar o microfone: ' + e.message); return; }
+  finally { joiningVoice = false; }
+  if (S.leaving) { S.mic.getTracks().forEach(t => t.stop()); S.mic = null; return; }
   S.inVoice = true;
+  if (keep) { S.muted = !!keep.muted; S.deaf = !!keep.deaf; }
+  if (S.adminMuted) S.muted = true;
   applyMute();
   watchLevel(S.myId, S.mic);
   for (const [id, m] of S.members) if (id !== S.myId && m.voice) callVoice(id);
@@ -1563,7 +1595,24 @@ function callVoice(id){
   if (S.voiceCalls.has(id) || !S.mic) return;
   wireVoice(id, S.peer.call(id, S.mic, { metadata: { kind: 'voice' } }));
 }
+// Religa a voz com quem está na voz e ficou sem chamada (troca de canal, queda de rede, chamada recusada).
+// Quem tem o menor id liga; o outro só liga se passar um tempo sem receber.
+const voiceMiss = new Map();
+function healVoice(){
+  if (!S.inVoice || !S.mic) { voiceMiss.clear(); return; }
+  const now = Date.now();
+  for (const [id, m] of S.members) {
+    if (id === S.myId || !m.voice) { voiceMiss.delete(id); continue; }
+    const call = S.voiceCalls.get(id);
+    if (call && (S.audioEls.has(id) || now - (call._t || 0) < 12000)) { voiceMiss.delete(id); continue; }
+    if (call) closeVoice(id);
+    const n = (voiceMiss.get(id) || 0) + 1; voiceMiss.set(id, n);
+    if (S.myId < id || n >= 4) { voiceMiss.delete(id); callVoice(id); }
+  }
+}
 function wireVoice(id, call){
+  if (!call) return;
+  call._t = Date.now();
   S.voiceCalls.set(id, call);
   call.on('stream', st => playVoice(id, st));
   call.on('close', () => { if (S.voiceCalls.get(id) === call) closeVoice(id); });
@@ -1815,7 +1864,7 @@ function watch(id){
   if (S.watching.has(id) || id === S.myId) return;
   const m = S.members.get(id); if (!m || !m.live) return;
   const tile = makeTile(id, m.name, false);
-  S.watching.set(id, { call: null, tile });
+  S.watching.set(id, { call: null, tile, asked: Date.now(), tries: 0 });
   const c = S.conns.get(id);
   if (c && c.open) c.send({ t: 'watch' });
   render();
@@ -1850,20 +1899,40 @@ function onIncomingCall(call){
   } else if (kind === 'screen') {
     const w = S.watching.get(id);
     if (!w) { call.close(); return; }
-    if (w.call && w.call !== call) { try { w.call.close(); } catch {} }
-    w.call = call;
+    const oldCall = w.call; w.call = call; call._t = Date.now();
+    if (oldCall && oldCall !== call) { try { oldCall.close(); } catch {} }
     call.answer(undefined, { sdpTransform: stereoSdp });
     call.on('stream', st => showStream(id, st));
-    call.on('close', () => { const cur = S.watching.get(id); if (cur && cur.call === call) stopWatching(id, false); });
+    call.on('close', () => { const cur = S.watching.get(id); if (cur && cur.call === call) { cur.call = null; cur.asked = Date.now() - 6000; tileWait(cur.tile, 'Reconectando à transmissão…'); } });
     call.on('error', e => console.warn('screen-in', e));
   } else call.close();
 }
+function tileWait(tile, text){
+  let el = tile.querySelector('.wait');
+  if (!text) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.className = 'wait'; tile.insertBefore(el, tile.querySelector('.bar')); }
+  el.textContent = text;
+}
+// A chamada de vídeo caiu, mas a pessoa continua ao vivo: pede de novo antes de desistir
+function healStreams(){
+  const now = Date.now();
+  for (const [id, w] of [...S.watching]) {
+    const m = S.members.get(id); if (!m || !m.live) continue;
+    if (w.call && w.ok === w.call) { w.tries = 0; continue; }
+    if (w.call && now - (w.call._t || 0) < 12000) continue;
+    if (now - (w.asked || 0) < 8000) continue;
+    if ((w.tries || 0) >= 6) { stopWatching(id); toast(`Não consegui conectar à transmissão de ${m.name}`); continue; }
+    w.tries = (w.tries || 0) + 1; w.asked = now;
+    const c = S.conns.get(id); if (c && c.open) c.send({ t: 'watch' });
+  }
+}
 function showStream(id, st){
   const w = S.watching.get(id); if (!w) return;
+  w.ok = w.call;
   const v = w.tile.querySelector('video');
   v.srcObject = st;
   v.play().catch(() => { v.muted = true; v.play().catch(() => {}); toast('Clique no vídeo para ativar o som'); });
-  const wait = w.tile.querySelector('.wait'); if (wait) wait.remove();
+  tileWait(w.tile, '');
   const vol = w.tile.querySelector('input[type=range]');
   if (vol) vol.classList.toggle('hidden', !st.getAudioTracks().length);
 }
@@ -2046,11 +2115,12 @@ function renderSysLine(text){
   const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; $('#msgs').appendChild(d);
 }
 // Remonta o chat: histórico salvo + avisos desta sessão, em ordem
-function rebuildChat(){
-  const box = $('#msgs'); box.innerHTML = ''; S.lastDay = ''; S.lastMsgTs = 0;
+function rebuildChat(toEnd){
+  const box = $('#msgs'), top = box.scrollTop, stick = toEnd || nearBottom(box);
+  box.innerHTML = ''; S.lastDay = ''; S.lastMsgTs = 0;
   const items = [...loadHist().map(m => ({ ts: m.ts, m })), ...S.sysLines.map(l => ({ ts: l.ts, s: l.text }))].sort((a, b) => a.ts - b.ts);
   for (const it of items) it.m ? renderMsg(it.m) : renderSysLine(it.s);
-  box.scrollTop = box.scrollHeight;
+  box.scrollTop = stick ? box.scrollHeight : top;
 }
 function addChat(id, payload){
   const m = S.members.get(id) || { name: 'Jogador' };
@@ -2064,7 +2134,7 @@ function addChat(id, payload){
   return msg;
 }
 function sys(text){
-  if (S.sysLines) S.sysLines.push({ ts: Date.now(), text });
+  S.sysLines.push({ ts: Date.now(), text }); if (S.sysLines.length > 200) S.sysLines.shift();
   const box = $('#msgs'), stick = nearBottom(box);
   renderSysLine(text);
   if (stick) box.scrollTop = box.scrollHeight;
@@ -2099,7 +2169,7 @@ function memberRow(id, m){
   const me = id === S.myId;
   const icons = [
     m.voice ? `<span title="${m.muted ? 'Mutado' : 'Na voz'}">${m.muted ? '🔇' : '🎙️'}</span>` : '',
-    me ? '' : netIcon(id),
+    me ? '' : `<span class="netSlot" data-net="${esc(id)}"></span>`,
     m.live ? (me ? '<span class="liveTag">AO VIVO</span>' : `<button class="liveTag" data-watch="${esc(id)}" title="Assistir">AO VIVO</button>`) : ''
   ].join('');
   const old = !me && (m.v || 0) < APP_VERSION ? ' <span class="you" title="Versão antiga: peça Ctrl+F5">⚠️ versão antiga</span>' : '';
@@ -2138,7 +2208,7 @@ async function measureNet(){
     } catch {}
   }
   for (const id of [...S.netq.keys()]) if (!S.conns.has(id)) S.netq.delete(id);
-  render();
+  updateNet();
 }
 
 function pendingRow(id, p){
@@ -2151,11 +2221,15 @@ function otherRow(p){
     <div class="micons">${p.live ? '<span class="liveTag">AO VIVO</span>' : ''}${menuBtn(p.uid, p.name)}</div></div>`;
 }
 
+// Só mexe no DOM quando o conteúdo mudou (não engole cliques nem pisca o indicador de fala)
+function setHtml(el, html){ if (el._html === html) return false; el._html = html; el.innerHTML = html; return true; }
+function updateNet(){ document.querySelectorAll('[data-net]').forEach(el => setHtml(el, netIcon(el.dataset.net))); }
+
 function render(){
   if (!S.server) return;
   // servidores salvos (barra da esquerda)
-  $('#railList').innerHTML = loadServers().map(s => srvIconHtml(s, s.code === S.server.code ? 'active' : '')).join('');
-  $('#srvIconTop').innerHTML = iconInner(S.server.icon);
+  setHtml($('#railList'), loadServers().map(s => srvIconHtml(s, s.code === S.server.code ? 'active' : '')).join(''));
+  setHtml($('#srvIconTop'), iconInner(S.server.icon));
   $('#addCh').classList.toggle('hidden', !canEdit());
   document.body.classList.toggle('locked', !canEdit());
   $('#srvName').textContent = S.server.name;
@@ -2164,7 +2238,7 @@ function render(){
   $('#chatTitle').textContent = 'Chat · #' + chName(S.ch);
 
   // canais e quem está em cada um
-  $('#channels').innerHTML = S.server.channels.map(c => {
+  setHtml($('#channels'), S.server.channels.map(c => {
     const active = c.id === S.ch;
     let users = '', count = 0;
     if (active) {
@@ -2181,10 +2255,11 @@ function render(){
       ${count ? `<span class="cnt">${count}</span>` : ''}
       <span class="chtools"><button data-chedit="${esc(c.id)}" title="Renomear">✎</button><button data-chdel="${esc(c.id)}" title="Excluir">🗑</button></span></div>
       <div class="chusers">${users}</div>`;
-  }).join('');
+  }).join(''));
+  updateNet();
 
   // eu
-  $('#meRow').innerHTML = `${avatarHtml(S.avatar, S.name)}<div class="mname"><div class="n"><b>${esc(S.name)}</b></div>${S.game.name ? gameLine(S.game.name).replace('class="game"', 'class="game" title="Clique para trocar o jogo"') : '<span class="game" title="Escolher jogo">🎮 Escolher jogo…</span>'}</div>`;
+  setHtml($('#meRow'), `${avatarHtml(S.avatar, S.name)}<div class="mname"><div class="n"><b>${esc(S.name)}</b></div>${S.game.name ? gameLine(S.game.name).replace('class="game"', 'class="game" title="Clique para trocar o jogo"') : '<span class="game" title="Escolher jogo">🎮 Escolher jogo…</span>'}</div>`);
 
   // botões
   const vb = $('#voiceBtn');
@@ -2206,10 +2281,10 @@ function render(){
 
   // ao vivo no canal
   const lives = [...S.members.entries()].filter(([id, m]) => m.live && id !== S.myId && !S.watching.has(id));
-  $('#liveStrip').innerHTML = lives.map(([id, m]) => `
+  setHtml($('#liveStrip'), lives.map(([id, m]) => `
     <div class="liveCard">${avatarHtml(m.avatar, m.name)}<span class="liveTag">AO VIVO</span>
       <span><b>${esc(m.name)}</b>${m.game ? ` <span class="you">${gameIcon(m.game)}${esc(m.game)}</span>` : ''}${m.q ? ` <span class="you">· ${esc(m.q)}</span>` : ''}</span>
-      <button class="pri" data-watch="${esc(id)}">Assistir</button></div>`).join('');
+      <button class="pri" data-watch="${esc(id)}">Assistir</button></div>`).join(''));
   $('#liveStrip').classList.toggle('hidden', !lives.length);
   $('#emptyStage').classList.toggle('hidden', !!$('#tiles').children.length || lives.length > 0);
 
@@ -2445,7 +2520,7 @@ function wireUi(){
   $('#gameAskInput').onkeydown = e => { if (e.key === 'Enter') $('#gameAskOk').click(); };
   $('#gameAskClose').onclick = () => $('#gameAsk').classList.add('hidden');
   // voz e tela
-  $('#voiceBtn').onclick = () => S.inVoice ? leaveVoice() : joinVoice();
+  $('#voiceBtn').onclick = () => { S.inVoice ? leaveVoice() : joinVoice(); };
   $('#muteBtn').onclick = toggleMute;
   $('#deafBtn').onclick = toggleDeaf;
   $('#shareBtn').onclick = () => S.screen ? stopShare() : startShare();
@@ -2515,7 +2590,12 @@ function wireUi(){
   $('#importDataBtn').onclick = () => $('#importFile').click();
   $('#importFile').onchange = async () => {
     const f = $('#importFile').files[0]; $('#importFile').value = ''; if (!f) return;
-    try { importData(JSON.parse(await f.text())); if (confirm('Dados restaurados. Recarregar o Telão agora?')) location.reload(); }
+    try {
+      const obj = JSON.parse(await f.text());
+      let keepId = false;
+      try { const a = loadJson('telao-id', null), b = JSON.parse(obj.data['telao-id']); keepId = !!a && a.pub.x !== b.pub.x && !confirm('A cópia tem uma identidade diferente da que está neste navegador.\n\nOK: usar a da cópia (você perde os cargos de dono/admin da atual).\nCancelar: manter a atual e restaurar só o resto.'); } catch {}
+      importData(obj, { keepId }); if (confirm('Dados restaurados. Recarregar o Telão agora?')) location.reload();
+    }
     catch { toast('Esse arquivo não é uma cópia válida do Telão'); }
   };
   $('#setSounds').onchange = () => { S.sounds = $('#setSounds').checked; store('telao-sounds', S.sounds ? '1' : '0'); };

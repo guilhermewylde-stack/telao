@@ -16,3 +16,6 @@ Os avatares prontos do Telão (pasta `avatars/`) vêm de projetos gratuitos e de
 | Retratos (`avatars/micah`) | [DiceBear](https://www.dicebear.com/styles/micah/) “Micah” | Micah Lanier | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 Gerados com `@iconify-json/game-icons` e `@dicebear/collection` 9.x.
+
+## Biblioteca
+- PeerJS 1.5.4 (`lib/peerjs-1.5.4.min.js`), de Michelle Bu e Eric Zhang e colaboradores, licença MIT. https://peerjs.com
