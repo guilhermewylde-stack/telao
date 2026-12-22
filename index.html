@@ -2,7 +2,7 @@
 <html lang="pt-BR" data-theme="runico">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Telão</title>
 <meta name="theme-color" content="#0b0c12">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -160,7 +160,7 @@
   #liveStrip{display:flex;gap:10px;padding:10px 14px;flex-wrap:wrap}
   .liveCard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px}
   #stage{flex:1;overflow:auto;padding:10px 14px 14px;min-height:0}
-  #tiles{--tileMin:380px;display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--tileMin),1fr));gap:12px}
+  #tiles{--tileMin:380px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--tileMin),100%),1fr));gap:12px}
   #tiles.spot{grid-template-columns:1fr minmax(180px,22%);row-gap:0;align-items:start}
   #tiles.spot .tile{grid-column:2;margin-bottom:12px}
   #tiles.spot .tile.pinned{grid-column:1;grid-row:1 / span 40}
@@ -190,8 +190,29 @@
   .daySep{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mut);margin:10px 0;text-transform:uppercase;letter-spacing:.5px}
   .daySep::before,.daySep::after{content:'';flex:1;border-top:1px solid var(--line)}
   .msg{position:relative}
-  .msg .reactBtn{position:absolute;right:0;top:-4px;display:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:0 6px;font-size:13px;cursor:pointer;color:var(--mut)}
-  .msg:hover .reactBtn{display:block}
+  .msg .acts{position:absolute;right:0;top:-6px;display:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .msg .acts button{background:none;border-radius:0;padding:1px 7px;font-size:13px;color:var(--mut)}
+  .msg .acts button:hover{color:var(--txt);background:var(--panel)}
+  .msg:hover .acts,.msg:focus-within .acts,.msg.sel .acts{display:flex}
+  .msg .quote{display:block;width:100%;text-align:left;background:none;border-left:2px solid var(--acc);border-radius:0;padding:0 0 0 7px;margin:2px 0;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .msg .gone{color:var(--mut);font-style:italic}
+  .msg .pic{display:block;max-width:100%;max-height:260px;height:auto;border-radius:10px;margin-top:4px;cursor:zoom-in;background:var(--panel)}
+  .msg .picWait{display:flex;align-items:center;justify-content:center;height:90px;border-radius:10px;margin-top:4px;background:var(--panel);color:var(--mut);font-size:12px}
+  .msg.flash{animation:flash 1.4s}
+  @keyframes flash{0%,60%{background:color-mix(in srgb, var(--acc) 25%, transparent)}}
+  #compBar{display:flex;align-items:center;gap:8px;padding:8px 10px 0;font-size:12px;color:var(--mut)}
+  #compBar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #compBar img{height:54px;max-width:110px;object-fit:cover;border-radius:8px}
+  #compBar button{padding:3px 8px}
+  .chat.drop{outline:3px dashed var(--acc);outline-offset:-3px}
+  #lightbox{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+  #lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+  .chan.unread .chname{color:var(--txt)}
+  .chan.unread::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
+  .badge{background:var(--live);color:#fff;font-size:10px;font-weight:700;border-radius:9px;padding:1px 6px;margin-left:4px}
+  .badge:empty{display:none}
+  #mobTabs{display:none}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
   .reacts{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
   .reacts:empty{display:none}
   .reacts button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 7px;font-size:12px;cursor:pointer;color:var(--txt)}
@@ -240,6 +261,36 @@
     .chat{grid-column:1 / -1;border-left:0;border-top:1px solid var(--line)}
     .sgrid{grid-template-columns:1fr}
   }
+  body.noShare #shareBtn,body.noShare #qualBtn{display:none}
+  @media (hover:none){
+    .tile .bar{opacity:1}
+    .chan .chtools{display:flex}
+  }
+  /* ---------- Celular: uma tela por vez, com abas embaixo ---------- */
+  @media (max-width:760px){
+    #app,#app.noChat{display:flex;flex-direction:column;height:100dvh;min-height:0}
+    #app #rail,#app aside,#app main,#app .chat{display:none;border:0}
+    #app[data-pane=chans] #rail{display:flex;flex-direction:row;overflow-x:auto;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
+    #rail .railSep{width:2px;height:32px}
+    #rail .railLogo{width:40px;height:40px}
+    #rail .srvIcon{width:42px;height:42px}
+    #app[data-pane=chans] aside,#app[data-pane=stage] main,#app[data-pane=chat] .chat{display:flex;flex:1;min-height:0}
+    #mobTabs{display:flex;flex:none;border-top:1px solid var(--line);background:var(--side);padding-bottom:env(safe-area-inset-bottom)}
+    #mobTabs button{flex:1;background:none;border-radius:0;padding:11px 4px;color:var(--mut)}
+    #mobTabs button.on{color:var(--txt);box-shadow:inset 0 2px var(--acc)}
+    .toolbar{padding:8px 10px}
+    .toolbar label.inline,#chatToggle{display:none}
+    #stage{padding:8px}
+    #tiles.spot{grid-template-columns:1fr}
+    #tiles.spot .tile,#tiles.spot .tile.pinned{grid-column:1;grid-row:auto}
+    #tiles.spot .tile.pinned{order:-1!important}
+    input,select{font-size:16px}
+    .member,.chan{min-height:38px}
+    .modal{padding:8px}
+    .card{padding:18px}
+    .tile .bar input[type=range]{width:64px}
+    #toast{bottom:70px;width:max-content;max-width:92vw}
+  }
 </style>
 </head>
 <body>
@@ -267,13 +318,13 @@
     <div class="row"><input id="newSrvName" maxlength="32" placeholder="Ex.: Resenha"><button class="pri" id="createSrv">Criar</button></div>
     <label for="inviteInput">Entrar com convite</label>
     <div class="row"><input id="inviteInput" placeholder="Cole o link ou o código"><button id="joinInvite">Entrar</button></div>
-    <div class="tip">Use o Chrome ou o Edge no computador. Os servidores ficam salvos neste navegador; da próxima vez você já entra direto.</div>
+    <div class="tip">Para transmitir, use o Chrome ou o Edge no computador; no celular dá para assistir e conversar. Os servidores ficam salvos neste navegador; da próxima vez você já entra direto.</div>
   </div>
   </div>
 </section>
 
 <!-- ================= APP ================= -->
-<section id="app" class="hidden">
+<section id="app" class="hidden" data-pane="chans">
   <nav id="rail">
     <img class="railLogo" src="marca/emblema-256.png" alt="Telão" title="Telão">
     <div class="railSep"></div>
@@ -315,9 +366,9 @@
         <select id="layoutSel"><option value="grid">Grade</option><option value="spot">Destaque</option></select></label>
       <label class="inline" id="sizeWrap" title="Tamanho dos vídeos na grade">Tamanho
         <input type="range" id="sizeRange" min="240" max="900" step="20"></label>
-      <button id="chatToggle" title="Mostrar/ocultar chat">💬</button>
-      <button id="settingsBtn" title="Configurações">⚙️</button>
-      <button id="helpBtn" title="Dicas">❔</button>
+      <button id="chatToggle" title="Mostrar/ocultar chat" aria-label="Mostrar ou ocultar chat">💬<span class="badge" id="chatBadge"></span></button>
+      <button id="settingsBtn" title="Configurações" aria-label="Configurações">⚙️</button>
+      <button id="helpBtn" title="Dicas" aria-label="Dicas">❔</button>
     </div>
     <div id="gameAsk" class="hidden">
       <span class="ask">🎮 O que você está jogando?</span>
@@ -337,11 +388,17 @@
     <div class="secTitle"><span id="chatTitle">Chat</span></div>
     <div id="msgs"></div>
     <div id="typing"></div>
+    <div id="compBar" class="hidden"></div>
     <form class="chatForm" id="chatForm">
-      <input id="chatInput" maxlength="1000" placeholder="Mensagem" autocomplete="off">
+      <button type="button" id="imgBtn" title="Enviar imagem (também dá para colar ou arrastar)" aria-label="Enviar imagem">🖼️</button>
+      <input type="file" id="imgFile" accept="image/*" class="hidden">
+      <input id="chatInput" maxlength="1000" placeholder="Mensagem" aria-label="Mensagem" autocomplete="off">
       <button class="pri">Enviar</button>
     </form>
   </section>
+  <nav id="mobTabs" aria-label="Seções">
+    <button data-pane="chans">🔊 Canais</button><button data-pane="stage">🖥️ Telas<span class="badge" id="liveBadge"></span></button><button data-pane="chat">💬 Chat<span class="badge" id="chatBadge2"></span></button>
+  </nav>
 </section>
 
 <!-- ================= CONFIGURAÇÕES ================= -->
@@ -420,8 +477,10 @@
         <h4>Áudio</h4>
         <label for="setMic">Microfone</label>
         <select id="setMic"><option value="">Padrão do sistema</option></select>
+        <div id="outWrap"><label for="setOut">Saída de som (voz e transmissões)</label>
+        <select id="setOut"><option value="">Padrão do sistema</option></select></div>
         <label class="chk"><input type="checkbox" id="setSounds"> Sons de entrada, saída e mensagens</label>
-        <label>Volume de cada pessoa na voz</label>
+        <label>Volume de cada pessoa na voz (até 200%, fica salvo)</label>
         <div id="volList"><div class="tip">Ninguém na voz agora.</div></div>
 
         <h4>Atalhos</h4>
@@ -464,6 +523,9 @@
       <li><b>🔄 Trocar fonte</b> muda a tela/janela transmitida sem derrubar quem está assistindo.</li>
       <li><b>Jogo:</b> o ícone do jogo vem do site oficial de cada um. Ao transmitir, o Telão pergunta o que você está jogando (os últimos ficam a um clique). Para trocar, clique no jogo embaixo do seu nome.</li>
       <li><b>Chat:</b> as mensagens ficam salvas por canal; quem chega recebe o histórico de quem já está lá. Escreva <b>@apelido</b> para chamar alguém (a mensagem fica destacada e gera notificação).</li>
+      <li><b>Imagens, respostas e edição:</b> cole, arraste ou use 🖼️ para mandar imagem. Passe o mouse na mensagem (no celular, toque nela) para reagir, responder, editar ou apagar. Seta para cima edita sua última mensagem.</li>
+      <li><b>Bolinha no canal:</b> tem mensagem que você ainda não leu.</li>
+      <li><b>Celular:</b> dá para assistir, conversar e entrar na voz; transmitir a tela só no computador.</li>
       <li><b>Atalhos:</b> Ctrl+Shift+M muta, Ctrl+Shift+D ensurdece, Ctrl+Shift+S transmite (dá para trocar em ⚙️). Apertar para falar e a tecla ⏯ também estão lá.</li>
       <li><b>Admin:</b> o criador do servidor é o dono 👑 e escolhe admins. Admins usam o ⋮ ao lado do nome de alguém ou comandos no chat (digite <b>/ajuda</b>): expulsar, banir, silenciar, parar transmissão, mover de canal, limpar o chat e trancar a edição.</li>
       <li><b>Avatares:</b> ⚙️ › Perfil tem 120 avatares prontos (RPG, pixel, robôs e outros), além de foto e emoji. Créditos e licenças em CREDITOS.md no repositório.</li>
@@ -478,13 +540,14 @@
 
 <div id="splash" class="hidden" aria-hidden="true"><video id="splashVideo" src="marca/logo-animado.mp4" muted playsinline preload="auto"></video></div>
 <div id="ctxMenu" class="hidden"></div>
-<div id="toast" class="hidden"></div>
+<div id="lightbox" class="hidden"><img alt="Imagem ampliada"></div>
+<div id="toast" class="hidden" role="status"></div>
 
 <script>
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 17;   // aumente a cada atualização publicada
+const APP_VERSION = 18;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
@@ -562,12 +625,13 @@ const S = {
   conns: new Map(), lastSeen: new Map(),
   known: new Map(),     // servidor inteiro (via porteiro): id -> {name, ch, live, game}
   pending: new Map(), tries: new Map(), netq: new Map(), typing: new Map(),
-  mic: null, inVoice: false, muted: false, deaf: false, voiceCalls: new Map(), audioEls: new Map(), vol: new Map(),
+  mic: null, outId: '', inVoice: false, muted: false, deaf: false, voiceCalls: new Map(), audioEls: new Map(), vol: new Map(),
   screen: null, screenQ: null, screenCalls: new Map(), watching: new Map(),
   qual: { res: '720', fps: 60, kbps: 0 }, codec: 'auto', vcodec: '', upMbps: 0, encInfo: '', micId: '', sounds: true,
   layout: 'grid', tileSize: 380, pinned: null, orderSeq: 0, dragId: null,
   theme: 'escuro', accent: '', turnOk: false,
   uid: '', key: null, adminMuted: false, proved: new Map(),
+  unread: new Set(), unseen: 0,
   histAsked: false, sysLines: [], lastDay: '', lastMsgTs: 0,
   notif: { voice: true, live: true, mention: true, msg: false },
   keys: { mute: 'Ctrl+Shift+M', deaf: 'Ctrl+Shift+D', share: 'Ctrl+Shift+S', ptt: 'V' },
@@ -599,7 +663,7 @@ function loadJson(k, def){ try { const v = JSON.parse(load(k) || 'null'); return
 let actx = null;
 function audioCtx(){
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); if (S.outId && actx.setSinkId) actx.setSinkId(S.outId).catch(() => {}); }
     if (actx.state === 'suspended') actx.resume();
   } catch {}
   return actx;
@@ -1052,8 +1116,8 @@ async function start(){
   $('#srvModal').classList.add('hidden');
   $('#app').classList.remove('hidden');
   render();
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia)
-    sys('Atenção: este navegador não permite transmitir tela. Use Chrome ou Edge no computador.');
+  if (!canShare)
+    sys('Neste aparelho dá para assistir, conversar e entrar na voz. Para transmitir sua tela, use o Chrome ou o Edge no computador.');
   await loadTurn();
   if (typeof Peer === 'undefined') { alert('Não consegui carregar a biblioteca de conexão (PeerJS). Verifique a internet.'); return; }
 
@@ -1168,7 +1232,7 @@ function setupDir(dp){
       c._seen = Date.now();
       if (!d || d.t !== 'list') return;
       S.dirConns.set(c.peer, c);
-      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av), ph: /^[0-9a-z]{1,10}$/.test(d.ph || '') ? d.ph : '', uid: String(d.uid || '').slice(0, 18), pub: cleanJwk(d.pub), pf: d.pf && typeof d.pf === 'object' ? { ts: +d.pf.ts || 0, sig: String(d.pf.sig || '').slice(0, 200) } : null };
+      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av), ph: /^[0-9a-z]{1,10}$/.test(d.ph || '') ? d.ph : '', uid: String(d.uid || '').slice(0, 18), lm: +d.lm || 0, pub: cleanJwk(d.pub), pf: d.pf && typeof d.pf === 'object' ? { ts: +d.pf.ts || 0, sig: String(d.pf.sig || '').slice(0, 200) } : null };
       const cf = sanitizeServer(d.cfg);
       if (cf && cf.code === S.server.code && (!S.dirCfg || newerCfg(cf, S.dirCfg)) && (!cf.sig || cf.sig !== S.dirRejected)) {
         cfgAllowed(S.dirCfg, cf).then(ok => { if (ok && newerCfg(cf, S.dirCfg)) S.dirCfg = cf; else if (!ok) S.dirRejected = cf.sig || ''; });
@@ -1208,7 +1272,7 @@ function register(){
 
 function healMesh(){
   if (S.regConn && S.regConn.open) {
-    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, av: lightAvatar(), ph: myPh(), uid: S.uid, ...proofFields(), cfg: S.server }); } catch {}
+    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, av: lightAvatar(), ph: myPh(), uid: S.uid, ...proofFields(), lm: S.lastMsgTs, cfg: S.server }); } catch {}
   }
   for (const [id, cc] of S.dirConns) if (Date.now() - (cc._seen || 0) > 40000) { S.dirConns.delete(id); try { cc.close(); } catch {} }
 }
@@ -1220,6 +1284,7 @@ function onPeers(d){
   S.known = new Map(d.peers.filter(p => p && p.id && p.id !== S.myId)
     .map(p => [p.id, { name: clean(p.name), ch: slug(p.ch), live: !!p.live, game: String(p.game || '').slice(0, 40), av: sanitizeAvatar(p.av), ph: typeof p.ph === 'string' ? p.ph.slice(0, 10) : undefined, uid: String(p.uid || '').slice(0, 18) }]));
   for (const [id, p] of S.known) if (p.ph && p.uid && !p.av) { const o = photos().get(p.uid); if (!o || o.h !== p.ph) fetchPhoto(id, p.uid, p.ph); }
+  noteLast(d.peers.filter(p => p && p.lm > 0).map(p => ({ ch: slug(p.ch), lm: +p.lm })));
   for (const p of d.peers) if (p && p.pf && S.known.has(p.id) && !S.proved.has(p.id)) checkProof(p.id, p.pub, p.pf).then(u => { if (u) render(); });
   for (const id of [...S.proved.keys()]) if (!S.known.has(id) && !S.members.has(id)) S.proved.delete(id);
   for (const [id, p] of S.known) if (p.ch === S.ch && !S.conns.has(id)) connectTo(id);
@@ -1311,6 +1376,7 @@ async function handleAdmin(d, self){
     case 'move':
       if (S.server.channels.some(c => c.id === d.arg) && d.arg !== S.ch) { sys(`${by} moveu você para #${chName(d.arg)}.`); switchChannel(d.arg); } break;
     case 'clear':
+      loadHist().forEach(m => { if (m.img) imgDel(m.img.h); });
       try { localStorage.removeItem(histKey()); } catch {}
       S.sysLines = []; rebuildChat(); sys(`${by} limpou o chat do canal.`); break;
   }
@@ -1423,10 +1489,11 @@ function switchChannel(ch){
   S.conns.clear(); S.lastSeen.clear(); S.pending.clear(); S.tries.clear(); resumeWatch.clear();
   old.forEach(c => { try { c.close(); } catch {} });
   for (const id of [...S.members.keys()]) if (id !== S.myId) S.members.delete(id);
-  S.ch = ch; saveLast(); setHash();
+  noteLast([]);   // o que li até aqui neste canal
+  S.ch = ch; saveLast(); setHash(); clearComp();
   if (S.myId) S.members.set(S.myId, meMember());
   S.histAsked = false; S.sysLines = [];
-  rebuildChat(true);
+  rebuildChat(true); noteLast([]);
   sys(`Você entrou em #${chName(ch)}`);
   healMesh();
   for (const [id, p] of S.known) if (p.ch === S.ch) connectTo(id);
@@ -1525,7 +1592,7 @@ function onData(id, d, conn){
       Promise.all([uidOf(d.pub), checkProof(id, d.pub, d.pf)]).then(([u, pu]) => {
         const mm = S.members.get(id); if (!mm || !u || u !== d.uid || (mm.v >= 17 && pu !== u)) return;
         mm.uid = u;
-        cachePhoto(u, mm.avatar);
+        cachePhoto(u, mm.avatar); applyVol(id);
         if (S.server.bans.some(b => b.u === u)) { removeMember(id); return; }
         render();
       });
@@ -1554,9 +1621,11 @@ function onData(id, d, conn){
       if (!m || typeof d.text !== 'string') break;
       S.typing.delete(id); renderTyping();
       const msg = addChat(id, d); if (!msg) break;
+      if (msg.img && d.data) receiveImg(msg.img.h, d.data);
+      if (!chatVisible()) { S.unseen++; updUnseen(); }
       const rx = mentionRx();
-      if (rx && rx.test(msg.text)) { beep('msg'); if (S.notif.mention) notify(`${msg.name} mencionou você`, msg.text.slice(0, 120), 'mention'); }
-      else { if (document.hidden) beep('msg'); if (S.notif.msg) notify(`${msg.name} em #${chName(S.ch)}`, msg.text.slice(0, 120), 'msg-' + S.ch); }
+      if (rx && rx.test(msg.text)) { beep('msg'); if (S.notif.mention) notify(`${msg.name} mencionou você`, msgPreview(msg).slice(0, 120), 'mention'); }
+      else { if (document.hidden) beep('msg'); if (S.notif.msg) notify(`${msg.name} em #${chName(S.ch)}`, msgPreview(msg).slice(0, 120), 'msg-' + S.ch); }
       break;
     }
     case 'histreq':
@@ -1564,6 +1633,10 @@ function onData(id, d, conn){
       break;
     case 'hist': if (slug(d.ch) === S.ch) mergeHist(d.list); break;
     case 'react': if (m && m.uid && typeof d.mid === 'string') applyReact(d.mid.slice(0, 40), String(d.e), m.uid, !!d.on); break;
+    case 'edit': if (m && m.uid && typeof d.mid === 'string') changeMsg(d.mid, m.uid, { text: d.text, ts: +d.ts || Date.now() }); break;
+    case 'del': if (m && m.uid && typeof d.mid === 'string') changeMsg(d.mid, m.uid, { del: 1 }, isAdminUid(m.uid) && isProved(id, m.uid)); break;
+    case 'imgreq': if (loadHist().some(x => x.img && x.img.h === d.h)) imgGet(d.h).then(x => { if (x) try { conn.send({ t: 'img', h: d.h, data: x }); } catch {} }); break;
+    case 'img': receiveImg(d.h, d.data); break;
     case 'typing': if (m) { S.typing.set(id, Date.now()); renderTyping(); } break;
     case 'cfg': adoptCfg(d.cfg); break;
     case 'admin': handleAdmin(d); break;
@@ -1609,6 +1682,7 @@ function resumeVoice(){
 function heartbeat(){
   broadcast({ t: 'ping' });
   measureNet(); if (S.screen) updateEncInfo();
+  fillImages();
   if (S.typing.size) renderTyping();
   const now = Date.now();
   for (const [id, t] of S.lastSeen) if (now - t > 16000) removeMember(id);
@@ -1622,6 +1696,34 @@ function micConstraints(){
 }
 let joiningVoice = false;
 // keep = {muted, deaf}: mantém o estado ao trocar de canal
+/* ---------- Volume por pessoa (salvo) e saída de som ---------- */
+const volKey = id => (S.members.get(id) || {}).uid || id;
+const volOf = id => { const v = S.vol.get(volKey(id)); return v == null ? 1 : v; };
+function setVol(id, v){
+  S.vol.set(volKey(id), v); applyVol(id);
+  store('telao-vols', JSON.stringify(Object.fromEntries([...S.vol].filter(([k, x]) => /^[0-9a-f]{18}$/.test(k) && x !== 1).slice(-200))));
+}
+const gains = new Map();   // só para quem está acima de 100%: o elemento <audio> não passa disso
+function dropGain(id){ const g = gains.get(id); if (g) { try { g.src.disconnect(); g.gain.disconnect(); } catch {} gains.delete(id); } }
+function applyVol(id){
+  const el = S.audioEls.get(id); if (!el) return;
+  const v = volOf(id), ctx = v > 1 ? audioCtx() : null;
+  if (ctx && ctx.state === 'running' && el.srcObject) {
+    let g = gains.get(id);
+    try {
+      if (!g) { g = { src: ctx.createMediaStreamSource(el.srcObject), gain: ctx.createGain() }; g.src.connect(g.gain).connect(ctx.destination); gains.set(id, g); }
+      g.gain.gain.value = S.deaf ? 0 : v; el.muted = true; return;
+    } catch (e) { console.warn('ganho', e); }
+  }
+  dropGain(id); el.volume = Math.min(1, v); el.muted = S.deaf;
+}
+const canSink = 'setSinkId' in HTMLMediaElement.prototype;
+function setSink(el){ if (canSink && (S.outId || el.sinkId)) el.setSinkId(S.outId).catch(() => {}); }
+function applyOutput(){
+  for (const el of S.audioEls.values()) setSink(el);
+  document.querySelectorAll('#tiles .tile:not(#localTile) video').forEach(setSink);
+  if (actx && actx.setSinkId) actx.setSinkId(S.outId).catch(() => {});
+}
 async function joinVoice(keep){
   if (S.inVoice || joiningVoice) return;
   joiningVoice = true;
@@ -1676,8 +1778,7 @@ function wireVoice(id, call){
 function playVoice(id, st){
   let el = S.audioEls.get(id);
   if (!el) { el = document.createElement('audio'); el.autoplay = true; document.body.appendChild(el); S.audioEls.set(id, el); }
-  el.srcObject = st; el.muted = S.deaf;
-  el.volume = S.vol.has(id) ? S.vol.get(id) : 1;
+  el.srcObject = st; dropGain(id); applyVol(id); setSink(el);
   el.play().catch(() => {});
   unwatchLevel(id); watchLevel(id, st);
 }
@@ -1686,13 +1787,14 @@ function closeVoice(id){
   S.voiceCalls.delete(id);
   try { call && call.close(); } catch {}
   const el = S.audioEls.get(id);
+  dropGain(id);
   if (el) { el.srcObject = null; el.remove(); S.audioEls.delete(id); }
   unwatchLevel(id);
 }
 const micLive = () => S.pttOn ? (S.pttHeld && !S.deaf && !S.adminMuted) : !(S.muted || S.deaf);
 function applyMute(){
   if (S.mic) S.mic.getAudioTracks().forEach(t => t.enabled = micLive());
-  for (const el of S.audioEls.values()) el.muted = S.deaf;
+  for (const id of S.audioEls.keys()) applyVol(id);
   try { if (navigator.mediaSession && navigator.mediaSession.setMicrophoneActive) navigator.mediaSession.setMicrophoneActive(S.inVoice && micLive()); } catch {}
 }
 function toggleMute(){
@@ -2034,7 +2136,7 @@ function showStream(id, st){
   const w = S.watching.get(id); if (!w) return;
   w.ok = w.call;
   const v = w.tile.querySelector('video');
-  v.srcObject = st;
+  v.srcObject = st; setSink(v);
   v.play().catch(() => { v.muted = true; v.play().catch(() => {}); toast('Clique no vídeo para ativar o som'); });
   tileWait(w.tile, '');
   const vol = w.tile.querySelector('input[type=range]');
@@ -2111,7 +2213,8 @@ async function togglePip(v){
 }
 function toggleFs(el){
   if (document.fullscreenElement) document.exitFullscreen();
-  else el.requestFullscreen().catch(() => {});
+  else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  else { const v = el.querySelector('video'); if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }
 }
 function addLocalTile(){
   const old = $('#localTile'); if (old) old.remove();
@@ -2129,7 +2232,157 @@ const histKey = () => `telao-hist:${S.server.code}:${S.ch}`;
 function sanitizeMsg(m){
   if (!m || typeof m !== 'object' || typeof m.text !== 'string' || !m.id) return null;
   return { id: String(m.id).slice(0, 40), ts: Math.min(+m.ts || Date.now(), Date.now() + 60000), uid: String(m.uid || '').slice(0, 18),
-    name: clean(m.name), av: sanitizeAvatar(m.av), text: m.text.slice(0, 1000), r: sanitizeReacts(m.r) };
+    name: clean(m.name), av: sanitizeAvatar(m.av), text: m.del ? '' : m.text.slice(0, 1000), r: m.del ? undefined : sanitizeReacts(m.r),
+    img: m.del ? undefined : sanitizeImg(m.img), re: m.del ? undefined : sanitizeRe(m.re),
+    ed: +m.ed > 0 ? Math.min(+m.ed, Date.now() + 60000) : undefined, del: m.del ? 1 : undefined };
+}
+const sanitizeImg = i => (i && typeof i === 'object' && /^[0-9a-f]{32}$/.test(i.h) && i.w > 0 && i.H > 0) ? { h: i.h, w: Math.min(4000, Math.round(i.w)), H: Math.min(4000, Math.round(i.H)) } : undefined;
+const sanitizeRe = x => (x && typeof x === 'object' && x.id) ? { id: String(x.id).slice(0, 40), name: clean(x.name), text: String(x.text || '').slice(0, 120) } : undefined;
+
+/* ---------- Imagens do chat: ficam no IndexedDB (as 300 mais novas); no histórico vai só a impressão digital ---------- */
+const IMG_MAX = 900000;
+const validImg = d => typeof d === 'string' && d.length < IMG_MAX && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(d);
+const imgMem = new Map();
+let imgDbP = null;
+function imgDb(){
+  return imgDbP = imgDbP || new Promise((ok, no) => {
+    const q = indexedDB.open('telao-img', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('img', { keyPath: 'h' }).createIndex('ts', 'ts');
+    q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+  });
+}
+const idbDone = q => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+async function imgHash(d){ return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(d)))].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join(''); }
+async function imgPut(h, d){
+  imgMem.set(h, d); if (imgMem.size > 40) imgMem.delete(imgMem.keys().next().value);
+  try {
+    const st = (await imgDb()).transaction('img', 'readwrite').objectStore('img');
+    st.put({ h, d, ts: Date.now() });
+    const over = (await idbDone(st.count())) - 300;
+    if (over > 0) (await idbDone(st.index('ts').getAllKeys(null, over))).forEach(k => st.delete(k));
+  } catch (e) { console.warn('imagem', e); }
+}
+async function imgGet(h){
+  if (imgMem.has(h)) return imgMem.get(h);
+  try { const o = await idbDone((await imgDb()).transaction('img').objectStore('img').get(h)); return o ? o.d : ''; } catch { return ''; }
+}
+async function imgDel(h){ imgMem.delete(h); try { (await imgDb()).transaction('img', 'readwrite').objectStore('img').delete(h); } catch {} }
+// Só aceita uma imagem que confere com a impressão digital da mensagem
+async function receiveImg(h, d){
+  if (!/^[0-9a-f]{32}$/.test(h || '') || !validImg(d) || await imgHash(d) !== h) return;
+  if (!loadHist().some(m => m.img && m.img.h === h)) return;
+  await imgPut(h, d); fillImages();
+}
+const imgAsked = new Map();   // imagem -> conexões a quem já pedi
+async function fillImages(){
+  for (const el of document.querySelectorAll('#msgs .picWait')) {
+    const h = el.dataset.h, d = await imgGet(h);
+    if (!el.isConnected) continue;
+    if (validImg(d)) {
+      const box = $('#msgs'), stick = nearBottom(box), i = new Image();
+      i.className = 'pic'; i.alt = 'Imagem enviada no chat'; i.width = el.dataset.w; i.height = el.dataset.hh; i.src = d;
+      el.replaceWith(i); if (stick) box.scrollTop = box.scrollHeight; continue;
+    }
+    const asked = imgAsked.get(h) || new Set(); imgAsked.set(h, asked);
+    const next = [...S.conns.values()].find(c => c.open && !asked.has(c));
+    if (next) { asked.add(next); el.textContent = 'Carregando imagem…'; try { next.send({ t: 'imgreq', h }); } catch {} }
+    else if (!el._late) el._late = setTimeout(() => { el.textContent = 'Imagem indisponível: quem tem não está online'; }, 6000);
+  }
+}
+async function prepareImage(file){
+  if (!file || !/^image\//.test(file.type)) throw new Error('tipo');
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    if (file.type === 'image/gif' && file.size < 600000) {   // mantém a animação
+      const d = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+      if (validImg(d)) return { d, w: img.naturalWidth, H: img.naturalHeight };
+    }
+    for (const [max, q] of [[1600, .85], [1280, .8], [1000, .7], [700, .6]]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const x = c.getContext('2d'); let d;
+      x.drawImage(img, 0, 0, c.width, c.height); d = c.toDataURL('image/webp', q);
+      if (!d.startsWith('data:image/webp')) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', q); }
+      if (d.length < 500000 || (max === 700 && validImg(d))) return { d, w: c.width, H: c.height };
+    }
+    throw new Error('grande demais');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- Escrever: responder, editar, apagar e anexar ---------- */
+let comp = { re: null, edit: '', img: null };
+function renderComp(){
+  const b = $('#compBar'), x = '<button type="button" data-compx aria-label="Cancelar">✕</button>';
+  b.innerHTML = comp.edit ? `<span>✎ Editando sua mensagem</span>${x}` :
+    (comp.img ? `<img src="${comp.img.d}" alt="Imagem a enviar">` : '') + (comp.re ? `<span>↩ Respondendo a <b>${esc(comp.re.name)}</b>: ${esc(comp.re.text)}</span>` : comp.img ? '<span>Enter para enviar</span>' : '') + x;
+  b.classList.toggle('hidden', !comp.edit && !comp.img && !comp.re);
+}
+function clearComp(){ if (comp.edit) $('#chatInput').value = ''; comp = { re: null, edit: '', img: null }; renderComp(); }
+async function attachImage(file){
+  if (comp.edit) clearComp();
+  try { comp.img = await prepareImage(file); renderComp(); $('#chatInput').focus(); } catch { toast('Não consegui usar essa imagem'); }
+}
+const msgPreview = m => m.text || (m.img ? '📷 Imagem' : '');
+function startReply(mid){ const m = loadHist().find(x => x.id === mid); if (!m || m.del) return; if (comp.edit) clearComp(); comp.re = { id: m.id, name: m.name, text: msgPreview(m).slice(0, 120) }; renderComp(); $('#chatInput').focus(); }
+function startEdit(mid){ const m = loadHist().find(x => x.id === mid); if (!m || m.del || m.uid !== S.uid) return; comp = { re: null, edit: mid, img: null }; renderComp(); const i = $('#chatInput'); i.value = m.text; i.focus(); }
+// by = quem pediu (uid já conferido); admin = tem poder para apagar mensagens dos outros
+function changeMsg(mid, by, ch, admin){
+  const l = loadHist(), m = l.find(x => x.id === mid); if (!m || m.del || !by) return false;
+  if (m.uid !== by && !(ch.del && admin)) return false;
+  if (ch.del) { if (m.img && !l.some(x => x !== m && x.img && x.img.h === m.img.h)) imgDel(m.img.h); Object.assign(m, { del: 1, text: '', img: undefined, re: undefined, r: undefined }); }
+  else { const t = String(ch.text || '').trim().slice(0, 1000); if (!t && !m.img) return false; if (m.ed && !(ch.ts > m.ed)) return false; m.text = t; m.ed = Math.min(+ch.ts || Date.now(), Date.now() + 60000); }
+  saveHist(l); refreshMsg(m); return true;
+}
+function refreshMsg(m){ const el = document.querySelector(`#msgs .msg[data-mid="${CSS.escape(m.id)}"]`); if (el) { el.replaceWith(msgEl(m)); fillImages(); } }
+function deleteMsg(mid){
+  if (!confirm('Apagar esta mensagem para todos?')) return;
+  if (changeMsg(mid, S.uid, { del: 1 }, amAdmin())) { if (comp.edit === mid) clearComp(); broadcast({ t: 'del', mid }); }
+}
+async function sendChat(){
+  const inp = $('#chatInput'), t = inp.value.trim().slice(0, 1000);
+  if (comp.edit) {
+    const m = loadHist().find(x => x.id === comp.edit); if (!t && !(m && m.img)) return deleteMsg(comp.edit);
+    const ts = Date.now(), mid = comp.edit;
+    if (m && m.text !== t && changeMsg(mid, S.uid, { text: t, ts })) broadcast({ t: 'edit', mid, text: t, ts });
+    clearComp(); return;
+  }
+  if (!comp.img && t.startsWith('/')) { inp.value = ''; runCommand(t); return; }
+  if (!t && !comp.img) return;
+  const { img, re } = comp; inp.value = ''; clearComp();
+  const msg = { id: (S.uid || 'x').slice(0, 6) + '-' + Date.now().toString(36) + rnd4(), ts: Date.now(), text: t };
+  if (re) msg.re = re;
+  if (img) { const h = await imgHash(img.d); msg.img = { h, w: img.w, H: img.H }; await imgPut(h, img.d); }
+  broadcast({ t: 'chat', ...msg, ...(img ? { data: img.d } : {}) });
+  addChat(S.myId, msg);
+}
+
+/* ---------- Não lidas ---------- */
+// lm = hora da última mensagem de cada canal (chega pelo porteiro); read = até onde eu li
+const seenKey = () => 'telao-read:' + S.server.code;
+const bootTs = Date.now();
+function seen(){ const o = loadJson(seenKey(), {}) || {}; return { read: o.read || {}, lm: o.lm || {} }; }
+function noteLast(list){
+  const o = seen(); let ch = false;
+  for (const p of list) if (p.lm > (o.lm[p.ch] || 0) && p.lm < Date.now() + 300000) { o.lm[p.ch] = p.lm; ch = true; }
+  const mine = Math.max(S.lastMsgTs, o.lm[S.ch] || 0); if (mine > (o.read[S.ch] || 0)) { o.read[S.ch] = mine; ch = true; }
+  if (ch) store(seenKey(), JSON.stringify(o));
+  S.unread = new Set(S.server.channels.map(c => c.id).filter(c => c !== S.ch && (o.lm[c] || 0) > (o.read[c] || bootTs)));
+}
+const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);   // no Android a função existe, mas não funciona
+const isMobile = () => matchMedia('(max-width:760px)').matches;
+const chatVisible = () => !document.hidden && document.hasFocus() && (isMobile() ? $('#app').dataset.pane === 'chat' : !$('#app').classList.contains('noChat'));
+function updUnseen(){
+  if (chatVisible()) S.unseen = 0;
+  const n = S.unseen ? (S.unseen > 99 ? '99+' : String(S.unseen)) : '';
+  $('#chatBadge').textContent = $('#chatBadge2').textContent = n;
+  if (S.server) document.title = (n ? `(${n}) ` : '') + `${S.server.name} · ${CONFIG.APP_NAME}`;
+}
+function setPane(p){
+  $('#app').dataset.pane = p;
+  document.querySelectorAll('#mobTabs button').forEach(b => b.classList.toggle('on', b.dataset.pane === p));
+  if (p === 'chat') { const b = $('#msgs'); b.scrollTop = b.scrollHeight; }
+  updUnseen();
 }
 const REACTS = ['👍', '😂', '❤️', '🔥', '😮', '😢', '🎉', 'GG'];
 function sanitizeReacts(r){
@@ -2188,7 +2441,11 @@ function mergeHist(list){
   for (const r of list.slice(-150)) {
     const m = sanitizeMsg(r); if (!m) continue;
     if (!ids.has(m.id)) { l.push(m); ids.add(m.id); added++; continue; }
-    if (m.r) { const o = l.find(x => x.id === m.id); const rr = o.r || {}; let ch = false;
+    const o0 = l.find(x => x.id === m.id);
+    if (o0.del) continue;
+    if (m.del) { Object.assign(o0, { del: 1, text: '', img: undefined, re: undefined, r: undefined }); added++; continue; }
+    if (m.ed && m.ed > (o0.ed || 0)) { o0.text = m.text; o0.ed = m.ed; added++; }
+    if (m.r) { const o = o0; const rr = o.r || {}; let ch = false;
       for (const [e, us] of Object.entries(m.r)) { const s2 = new Set(rr[e] || []); for (const u of us) if (!s2.has(u)) { s2.add(u); ch = true; } rr[e] = [...s2]; }
       if (ch) { o.r = rr; added++; } }
   }
@@ -2205,15 +2462,23 @@ function renderMsg(msg){
   const box = $('#msgs');
   const day = new Date(msg.ts).toDateString();
   if (day !== S.lastDay) { S.lastDay = day; const sep = document.createElement('div'); sep.className = 'daySep'; sep.textContent = dayLabel(msg.ts); box.appendChild(sep); }
+  box.appendChild(msgEl(msg));
+  S.lastMsgTs = Math.max(S.lastMsgTs, msg.ts);
+}
+function msgEl(msg){
   const d = document.createElement('div');
   const rx = mentionRx();
   d.className = 'msg' + (msg.uid !== S.uid && rx && rx.test(msg.text) ? ' mention' : '');
   d.dataset.mid = msg.id;
   const time = new Date(msg.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const text = linkify(esc(msg.text)).replace(/(^|\s)(@[\p{L}\p{N}_]+)/gu, '$1<span class="at">$2</span>');
-  d.innerHTML = `${avatarHtml(avFor(msg.av, msg.uid), msg.name)}<div class="body"><div class="h"><b style="color:${colorFor(msg.name)}">${esc(msg.name)}</b>${time}</div><div class="t">${text}</div>${reactsHtml(msg)}</div><button class="reactBtn" title="Reagir">☺+</button>`;
-  box.appendChild(d);
-  S.lastMsgTs = Math.max(S.lastMsgTs, msg.ts);
+  const mine = !!S.uid && msg.uid === S.uid;
+  const quote = msg.re ? `<button class="quote" data-goto="${esc(msg.re.id)}">↩ <b>${esc(msg.re.name)}</b> ${esc(msg.re.text)}</button>` : '';
+  const pic = msg.img ? `<div class="picWait" data-h="${msg.img.h}" data-w="${msg.img.w}" data-hh="${msg.img.H}">Carregando imagem…</div>` : '';
+  const body = msg.del ? '<div class="t gone">mensagem apagada</div>' : `${quote}${msg.text ? `<div class="t">${text}</div>` : ''}${pic}${reactsHtml(msg)}`;
+  const acts = msg.del ? '' : `<div class="acts"><button class="reactBtn" title="Reagir" aria-label="Reagir">☺+</button><button data-reply title="Responder" aria-label="Responder">↩</button>${mine ? '<button data-edit title="Editar" aria-label="Editar">✎</button>' : ''}${mine || amAdmin() ? '<button data-del title="Apagar" aria-label="Apagar">🗑</button>' : ''}</div>`;
+  d.innerHTML = `${avatarHtml(avFor(msg.av, msg.uid), msg.name)}<div class="body"><div class="h"><b style="color:${colorFor(msg.name)}">${esc(msg.name)}</b>${time}${msg.ed && !msg.del ? ' (editada)' : ''}</div>${body}</div>${acts}`;
+  return d;
 }
 function renderSysLine(text){
   const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; $('#msgs').appendChild(d);
@@ -2225,15 +2490,16 @@ function rebuildChat(toEnd){
   const items = [...loadHist().map(m => ({ ts: m.ts, m })), ...S.sysLines.map(l => ({ ts: l.ts, s: l.text }))].sort((a, b) => a.ts - b.ts);
   for (const it of items) it.m ? renderMsg(it.m) : renderSysLine(it.s);
   box.scrollTop = stick ? box.scrollHeight : top;
+  fillImages();
 }
 function addChat(id, payload){
   const m = S.members.get(id) || { name: 'Jogador' };
   const raw = typeof payload === 'string' ? { text: payload } : payload;
   const msg = sanitizeMsg({ id: raw.id || (id + '-' + Date.now()), ts: raw.ts || Date.now(), uid: m.uid || '', name: m.name,
-    av: (m.avatar && m.avatar.t !== 'photo') ? m.avatar : null, text: raw.text });
+    av: (m.avatar && m.avatar.t !== 'photo') ? m.avatar : null, text: raw.text, img: raw.img, re: raw.re });
   if (!msg || !storeMsg(msg)) return null;
   const box = $('#msgs'), stick = nearBottom(box) || id === S.myId;
-  if (msg.ts < S.lastMsgTs) rebuildChat(); else renderMsg(msg);
+  if (msg.ts < S.lastMsgTs) rebuildChat(); else { renderMsg(msg); fillImages(); }
   if (stick) box.scrollTop = box.scrollHeight;
   return msg;
 }
@@ -2338,7 +2604,7 @@ function render(){
   $('#addCh').classList.toggle('hidden', !canEdit());
   document.body.classList.toggle('locked', !canEdit());
   $('#srvName').textContent = S.server.name;
-  document.title = `${S.server.name} · ${CONFIG.APP_NAME}`;
+  updUnseen();
   $('#verTxt').textContent = 'v' + APP_VERSION + (S.turnOk ? ' · TURN' : '');
   $('#chatTitle').textContent = 'Chat · #' + chName(S.ch);
 
@@ -2356,7 +2622,7 @@ function render(){
       const others = [...S.known.entries()].filter(([, p]) => p.ch === c.id);
       users = others.map(([id, p]) => otherRow(id, p)).join(''); count = others.length;
     }
-    return `<div class="chan ${active ? 'active' : ''}" data-ch="${esc(c.id)}"><span>🔊</span><span class="chname">${esc(c.name)}</span>
+    return `<div class="chan ${active ? 'active' : ''} ${S.unread.has(c.id) ? 'unread' : ''}" data-ch="${esc(c.id)}"><span>🔊</span><span class="chname">${esc(c.name)}</span>
       ${count ? `<span class="cnt">${count}</span>` : ''}
       <span class="chtools"><button data-chedit="${esc(c.id)}" title="Renomear">✎</button><button data-chdel="${esc(c.id)}" title="Excluir">🗑</button></span></div>
       <div class="chusers">${users}</div>`;
@@ -2391,6 +2657,7 @@ function render(){
       <span><b>${esc(m.name)}</b>${m.game ? ` <span class="you">${gameIcon(m.game)}${esc(m.game)}</span>` : ''}${m.q ? ` <span class="you">· ${esc(m.q)}</span>` : ''}</span>
       <button class="pri" data-watch="${esc(id)}">Assistir</button></div>`).join(''));
   $('#liveStrip').classList.toggle('hidden', !lives.length);
+  $('#liveBadge').textContent = lives.length || '';
   $('#emptyStage').classList.toggle('hidden', !!$('#tiles').children.length || lives.length > 0);
 
   for (const [id, w] of S.watching) {
@@ -2414,7 +2681,8 @@ function computeQ(){
 }
 function loadPrefs(){
   Object.assign(S.qual, loadJson('telao-qual', {}) || {});
-  S.micId = load('telao-mic');
+  S.micId = load('telao-mic'); S.outId = load('telao-out');
+  for (const [k, v] of Object.entries(loadJson('telao-vols', {}) || {})) if (+v >= 0 && +v <= 2) S.vol.set(k, +v);
   S.codec = load('telao-codec') || 'auto'; S.upMbps = Math.max(0, +load('telao-up') || 0);
   S.sounds = load('telao-sounds') !== '0';
   S.layout = load('telao-layout') || 'grid';
@@ -2450,7 +2718,12 @@ function buildPickers(){
 }
 async function fillMics(){
   try {
-    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const all = await navigator.mediaDevices.enumerateDevices(), devs = all.filter(d => d.kind === 'audioinput');
+    const outs = all.filter(d => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default'), so = $('#setOut');
+    $('#outWrap').classList.toggle('hidden', !canSink || !outs.length);
+    so.innerHTML = ''; so.add(new Option('Padrão do sistema', ''));
+    outs.forEach((d, i) => so.add(new Option(d.label || `Saída ${i + 1}`, d.deviceId)));
+    so.value = [...so.options].some(o => o.value === S.outId) ? S.outId : '';
     const sel = $('#setMic'); sel.innerHTML = '';
     sel.add(new Option('Padrão do sistema', ''));
     devs.forEach((d, i) => { if (d.deviceId && d.deviceId !== 'default') sel.add(new Option(d.label || `Microfone ${i + 1}`, d.deviceId)); });
@@ -2556,10 +2829,9 @@ function renderVolList(){
   if (!ids.length) { box.innerHTML = '<div class="tip">Ninguém na voz com você agora.</div>'; return; }
   if (document.activeElement && box.contains(document.activeElement)) return;
   box.innerHTML = ids.map(id => `<div class="volRow"><span>${esc(S.members.get(id).name)}</span>
-    <input type="range" min="0" max="1" step="0.05" value="${S.vol.has(id) ? S.vol.get(id) : 1}" data-vol="${esc(id)}"></div>`).join('');
+    <input type="range" min="0" max="2" step="0.05" value="${volOf(id)}" data-vol="${esc(id)}" aria-label="Volume de ${esc(S.members.get(id).name)}"><small>${Math.round(volOf(id) * 100)}%</small></div>`).join('');
   box.querySelectorAll('[data-vol]').forEach(r => r.oninput = () => {
-    const id = r.dataset.vol; S.vol.set(id, +r.value);
-    const el = S.audioEls.get(id); if (el) el.volume = +r.value;
+    setVol(r.dataset.vol, +r.value); r.nextElementSibling.textContent = Math.round(r.value * 100) + '%';
   });
 }
 function changeName(){
@@ -2613,8 +2885,8 @@ function wireUi(){
   $('#channels').onclick = e => {
     const ed = e.target.closest('[data-chedit]'); if (ed) { e.stopPropagation(); return renameChannel(ed.dataset.chedit); }
     const del = e.target.closest('[data-chdel]'); if (del) { e.stopPropagation(); return deleteChannel(del.dataset.chdel); }
-    const w = e.target.closest('[data-watch]'); if (w) return watch(w.dataset.watch);
-    const ch = e.target.closest('.chan'); if (ch) switchChannel(ch.dataset.ch);
+    const w = e.target.closest('[data-watch]'); if (w) { watch(w.dataset.watch); return setPane('stage'); }
+    const ch = e.target.closest('.chan'); if (ch) { switchChannel(ch.dataset.ch); setPane('chat'); }
   };
   $('#addCh').onclick = addChannel;
   $('#liveStrip').onclick = e => { const w = e.target.closest('[data-watch]'); if (w) watch(w.dataset.watch); };
@@ -2645,7 +2917,7 @@ function wireUi(){
   $('#helpClose').onclick = () => $('#help').classList.add('hidden');
   $('#layoutSel').onchange = () => { S.layout = $('#layoutSel').value; store('telao-layout', S.layout); applyLayout(); };
   $('#sizeRange').oninput = () => { S.tileSize = +$('#sizeRange').value; store('telao-size', S.tileSize); applyLayout(); };
-  $('#chatToggle').onclick = () => { const on = $('#app').classList.toggle('noChat'); store('telao-nochat', on ? '1' : '0'); };
+  $('#chatToggle').onclick = () => { const on = $('#app').classList.toggle('noChat'); store('telao-nochat', on ? '1' : '0'); updUnseen(); };
   // configurações: perfil
   $('#settingsClose').onclick = () => $('#settings').classList.add('hidden');
   $('#saveName').onclick = changeName;
@@ -2692,6 +2964,7 @@ function wireUi(){
   $('#setAccent').oninput = () => { S.accent = safeColor($('#setAccent').value); store('telao-accent', S.accent); applyTheme(); };
   $('#resetAccent').onclick = () => { S.accent = ''; store('telao-accent', ''); applyTheme(); $('#setAccent').value = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); };
   ['#setRes', '#setFps', '#setKbps'].forEach(k => $(k).onchange = applyQual);
+  $('#setOut').onchange = () => { S.outId = $('#setOut').value; store('telao-out', S.outId); applyOutput(); };
   $('#setUp').onchange = () => { S.upMbps = +$('#setUp').value; store('telao-up', S.upMbps); updateQInfo(); if (S.screen) for (const c of S.screenCalls.values()) applyBitrate(c, S.screenQ || computeQ()); };
   $('#setCodec').onchange = async () => {
     S.codec = $('#setCodec').value; store('telao-codec', S.codec);
@@ -2738,18 +3011,40 @@ function wireUi(){
   $('#msgs').addEventListener('click', e => {
     const msgEl = e.target.closest('.msg'); if (!msgEl || !msgEl.dataset.mid) return;
     const rb = e.target.closest('[data-react]'); if (rb) { toggleReact(msgEl.dataset.mid, rb.dataset.react); return; }
-    if (e.target.closest('.reactBtn')) openReactPick(e.target.closest('.reactBtn'), msgEl.dataset.mid);
+    const mid = msgEl.dataset.mid;
+    if (e.target.closest('.reactBtn')) return openReactPick(e.target.closest('.reactBtn'), mid);
+    if (e.target.closest('[data-reply]')) return startReply(mid);
+    if (e.target.closest('[data-edit]')) return startEdit(mid);
+    if (e.target.closest('[data-del]')) return deleteMsg(mid);
+    const pic = e.target.closest('.pic'); if (pic) { $('#lightbox img').src = pic.src; $('#lightbox').classList.remove('hidden'); return; }
+    const go = e.target.closest('[data-goto]');
+    if (go) {
+      const t = document.querySelector(`#msgs .msg[data-mid="${CSS.escape(go.dataset.goto)}"]`); if (!t) return toast('Essa mensagem não está mais no histórico');
+      t.scrollIntoView({ block: 'center' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); return;
+    }
+    if (matchMedia('(hover:none)').matches && !e.target.closest('a')) { const on = !msgEl.classList.contains('sel'); document.querySelectorAll('.msg.sel').forEach(x => x.classList.remove('sel')); msgEl.classList.toggle('sel', on); }
   });
-  $('#chatForm').onsubmit = e => {
-    e.preventDefault();
-    const t = $('#chatInput').value.trim().slice(0, 1000);
-    if (!t) return;
-    if (t.startsWith('/')) { $('#chatInput').value = ''; runCommand(t); return; }
-    const msg = { id: (S.uid || 'x').slice(0, 6) + '-' + Date.now().toString(36) + rnd4(), ts: Date.now(), text: t };
-    broadcast({ t: 'chat', ...msg });
-    addChat(S.myId, msg);
-    $('#chatInput').value = ''; lastTypingSent = 0;
-  };
+  $('#chatForm').onsubmit = e => { e.preventDefault(); lastTypingSent = 0; sendChat(); };
+  $('#chatInput').addEventListener('keydown', e => {
+    if (e.key === 'Escape') clearComp();
+    if (e.key === 'ArrowUp' && !e.target.value && !comp.edit) { const m = loadHist().filter(x => x.uid === S.uid && !x.del).pop(); if (m) { e.preventDefault(); startEdit(m.id); } }
+  });
+  $('#compBar').onclick = e => { if (e.target.closest('[data-compx]')) clearComp(); };
+  $('#imgBtn').onclick = () => $('#imgFile').click();
+  $('#imgFile').onchange = () => { const x = $('#imgFile').files[0]; $('#imgFile').value = ''; if (x) attachImage(x); };
+  $('#chatInput').addEventListener('paste', e => { const x = [...e.clipboardData.files].find(x => x.type.startsWith('image/')); if (x) { e.preventDefault(); attachImage(x); } });
+  const chatBox = document.querySelector('.chat');
+  chatBox.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); chatBox.classList.add('drop'); } });
+  chatBox.addEventListener('dragleave', e => { if (!chatBox.contains(e.relatedTarget)) chatBox.classList.remove('drop'); });
+  chatBox.addEventListener('drop', e => { chatBox.classList.remove('drop'); const x = e.dataTransfer.files[0]; if (x) { e.preventDefault(); attachImage(x); } });
+  $('#lightbox').onclick = () => $('#lightbox').classList.add('hidden');
+  window.addEventListener('keydown', e => { if (e.key === 'Escape') $('#lightbox').classList.add('hidden'); });
+  // celular e não lidas
+  document.body.classList.toggle('noShare', !canShare);
+  $('#mobTabs').onclick = e => { const b = e.target.closest('[data-pane]'); if (b) setPane(b.dataset.pane); };
+  setPane('chans');
+  for (const ev of ['focus', 'resize']) window.addEventListener(ev, updUnseen);
+  document.addEventListener('visibilitychange', updUnseen);
 }
 
 function leave(){

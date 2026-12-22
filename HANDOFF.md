@@ -132,3 +132,11 @@ Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apo
 3. Em dashboard.metered.ca, gerar uma chave nova, trocar o valor na Vercel, fazer novo deploy e só então apagar a chave antiga (ela é pública e está no histórico do Git).
 4. Esvaziar `CONFIG.TURN_CREDENTIALS_URL` no `index.html`.
 Até isso ser feito, `api/turn` responde 503 e o app usa o endereço direto, como antes.
+
+## v18 — Celular, chat e voz
+- **Celular** (até 760 px): uma tela por vez com abas embaixo (`#mobTabs`, `data-pane` no `#app`: `chans`, `stage`, `chat`). Transmitir fica escondido (`canShare`).
+- **Mensagem**: ganhou `img {h,w,H}`, `re {id,name,text}`, `ed` (hora da edição) e `del`. Novas mensagens de dados: `edit`, `del`, `imgreq`, `img`; o `chat` com imagem leva `data`. Só o autor edita; autor e admins (com prova de identidade) apagam. Apagada vira marca `del` para o histórico de outro não trazê-la de volta.
+- **Imagens**: reduzidas antes de enviar (até 1600 px), guardadas no IndexedDB `telao-img` (300 mais novas), conferidas pelo SHA-256 (`h`). Quem não tem pede às pessoas do canal. Não entram na cópia de "Meus dados".
+- **Não lidas**: o `list` leva `lm` (hora da última mensagem do canal), o porteiro repassa e `telao-read:<servidor>` guarda até onde li. Limitação: só acende se houver alguém online naquele canal. No canal atual, `S.unseen` conta o que chegou com o chat fora da vista (título e botão 💬).
+- **Voz**: volume por pessoa até 200% (`telao-vols`, por uid; acima de 100% passa por um GainNode) e escolha da saída de som (`telao-out`, `setSinkId`).
+- Limitação conhecida: o histórico recebido de outra pessoa (`hist`) não é assinado, então um cliente adulterado poderia forjar mensagens antigas.
