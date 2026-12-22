@@ -150,6 +150,8 @@
   .toolbar .spacer{flex:1}
   .toolbar label.inline{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:13px}
   .toolbar input[type=range]{width:110px;padding:0}
+  #updBar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:color-mix(in srgb, var(--acc) 20%, var(--side));border-bottom:1px solid var(--acc)}
+  #updBar span{flex:1}
   #gameAsk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 14px 0;padding:10px 12px;background:var(--panel);border:1px solid var(--acc);border-radius:12px}
   #gameAsk .ask{font-weight:600;margin-right:4px}
   #gameAsk input{width:170px}
@@ -303,6 +305,7 @@
   </aside>
 
   <main>
+    <div id="updBar" class="hidden" role="status"><span id="updTxt"></span><button class="pri" id="updNow">Atualizar agora</button><button id="updLater" aria-label="Fechar aviso">✕</button></div>
     <div class="toolbar">
       <button id="shareBtn" class="pri">🖥️ Transmitir tela</button>
       <button id="switchBtn" class="hidden" title="Escolher outra tela, janela ou aba sem parar a transmissão">🔄 Trocar fonte</button>
@@ -408,6 +411,10 @@
         <select id="setFps"><option value="30">30 fps</option><option value="60">60 fps</option></select>
         <label for="setKbps">Taxa de bits (qualidade x internet)</label>
         <select id="setKbps"></select>
+        <label for="setUp">Limite total do seu upload</label>
+        <select id="setUp"><option value="0">Sem limite</option></select>
+        <label for="setCodec">Codificação do vídeo</label>
+        <select id="setCodec"><option value="auto">Automático (H.264 se a placa de vídeo ajudar)</option><option value="h264">H.264</option><option value="vp9">VP9 (mais nítido, usa mais processador)</option><option value="av1">AV1 (o mais pesado sem placa recente)</option><option value="vp8">VP8 (mais compatível)</option></select>
         <div class="tip" id="qInfo"></div>
 
         <h4>Áudio</h4>
@@ -477,13 +484,15 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 16;   // aumente a cada atualização publicada
+const APP_VERSION = 17;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
   // Endereço oficial novo. Quando preenchido, quem abrir o endereço antigo (github.io) é levado para cá com os dados.
   NEW_HOME: 'https://meutelao.vercel.app/',
-  // TURN gratuito (Open Relay / Metered)
+  // TURN gratuito (Open Relay / Metered). Primeiro tenta a função da Vercel (api/turn.js, chave escondida);
+  // o endereço direto abaixo é só reserva: apague-o depois de cadastrar METERED_API_KEY na Vercel e trocar a chave.
+  TURN_API: 'api/turn',
   TURN_CREDENTIALS_URL: 'https://meutelao.metered.live/api/v1/turn/credentials?apiKey=fb0a5c19b3de810b25b8c7803ccb1b51a0a8',
   PEER_OPTIONS: {
     debug: 1,
@@ -555,10 +564,10 @@ const S = {
   pending: new Map(), tries: new Map(), netq: new Map(), typing: new Map(),
   mic: null, inVoice: false, muted: false, deaf: false, voiceCalls: new Map(), audioEls: new Map(), vol: new Map(),
   screen: null, screenQ: null, screenCalls: new Map(), watching: new Map(),
-  qual: { res: '720', fps: 60, kbps: 0 }, micId: '', sounds: true,
+  qual: { res: '720', fps: 60, kbps: 0 }, codec: 'auto', vcodec: '', upMbps: 0, encInfo: '', micId: '', sounds: true,
   layout: 'grid', tileSize: 380, pinned: null, orderSeq: 0, dragId: null,
   theme: 'escuro', accent: '', turnOk: false,
-  uid: '', key: null, adminMuted: false,
+  uid: '', key: null, adminMuted: false, proved: new Map(),
   histAsked: false, sysLines: [], lastDay: '', lastMsgTs: 0,
   notif: { voice: true, live: true, mention: true, msg: false },
   keys: { mute: 'Ctrl+Shift+M', deaf: 'Ctrl+Shift+D', share: 'Ctrl+Shift+S', ptt: 'V' },
@@ -647,6 +656,20 @@ async function verifyObj(o, sig, jwk){
     return await crypto.subtle.verify(SIGALG, k, unb64(sig), new TextEncoder().encode(stable(o)));
   } catch { return false; }
 }
+// Prova de identidade: cada um assina o próprio id de conexão. Como o id é único na sinalização, copiar a prova de outro não adianta.
+const PROOF_MAX = 6 * 3600e3;
+let myProof = null;
+async function refreshProof(){
+  if (!S.key || !S.myId) return;
+  const ts = Date.now(); myProof = { ts, sig: await signObj({ t: 'id', peer: S.myId, srv: S.server.code, ts }) };
+}
+const proofFields = () => ({ pub: S.key && S.key.pub, pf: myProof });
+async function checkProof(peerId, pub, pf){
+  if (!pf || typeof pf !== 'object' || Math.abs(Date.now() - (+pf.ts || 0)) > PROOF_MAX) return '';
+  if (!(await verifyObj({ t: 'id', peer: peerId, srv: S.server.code, ts: +pf.ts }, pf.sig, pub))) return '';
+  const u = await uidOf(pub); S.proved.set(peerId, u); return u;
+}
+const isProved = (peerId, uid) => peerId === S.myId || (!!uid && S.proved.get(peerId) === uid);
 const isOwnerUid = u => !!u && !!S.server && u === S.server.owner;
 const isAdminUid = u => !!u && !!S.server && (u === S.server.owner || S.server.admins.some(a => a.u === u));
 const amAdmin = () => isAdminUid(S.uid);
@@ -1003,16 +1026,18 @@ function goServer(code, ch){
 }
 
 async function loadTurn(){
-  if (!CONFIG.TURN_CREDENTIALS_URL) return;
-  try {
-    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 5000);
-    const r = await fetch(CONFIG.TURN_CREDENTIALS_URL, { signal: ctl.signal });
-    const list = await r.json();
-    if (Array.isArray(list) && list.length) {
-      CONFIG.PEER_OPTIONS.config.iceServers = [...CONFIG.PEER_OPTIONS.config.iceServers, ...list];
-      S.turnOk = true;
-    }
-  } catch (e) { console.warn('TURN', e); }
+  for (const url of [CONFIG.TURN_API, CONFIG.TURN_CREDENTIALS_URL]) {
+    if (!url) continue;
+    try {
+      const ctl = new AbortController(); setTimeout(() => ctl.abort(), 4000);
+      const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) continue;
+      const list = await r.json();
+      if (Array.isArray(list) && list.length) {
+        CONFIG.PEER_OPTIONS.config.iceServers = [...CONFIG.PEER_OPTIONS.config.iceServers, ...list];
+        S.turnOk = true; return;
+      }
+    } catch (e) { console.warn('TURN', e.message); }
+  }
 }
 
 async function signCfgInto(c){
@@ -1034,13 +1059,17 @@ async function start(){
 
   S.peer = new Peer(CONFIG.PEER_OPTIONS);
   rebuildChat(true);
-  S.peer.on('open', id => {
+  S.peer.on('open', async id => {
+    const first = !S.myId;
     S.myId = id;
+    try { await refreshProof(); } catch (e) { console.warn('prova', e); }
+    if (!first) return;   // só reconectou à sinalização
     S.members.set(id, meMember());
     sys(`Você entrou em ${S.server.name} › #${chName(S.ch)}`);
     render();
     claimOrRegister();
     resignIfNeeded();
+    resumeVoice();
   });
   S.peer.on('connection', c => {
     if (c.metadata && c.metadata.kind === 'admin') { c.on('data', d => handleAdmin(d)); setTimeout(() => { try { c.close(); } catch {} }, 10000); return; }
@@ -1070,6 +1099,8 @@ async function start(){
 
   setInterval(heartbeat, 4000);
   setInterval(healMesh, 5000);
+  setInterval(() => refreshProof().catch(() => {}), 3600e3);
+  setInterval(checkVersion, 15 * 60e3); checkVersion();
   setInterval(() => { healVoice(); healStreams(); }, 2000);
   setInterval(meterTick, 120);
 }
@@ -1137,7 +1168,7 @@ function setupDir(dp){
       c._seen = Date.now();
       if (!d || d.t !== 'list') return;
       S.dirConns.set(c.peer, c);
-      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av), ph: /^[0-9a-z]{1,10}$/.test(d.ph || '') ? d.ph : '', uid: String(d.uid || '').slice(0, 18) };
+      c._info = { name: clean(d.name), ch: slug(d.ch), live: !!d.live, game: String(d.game || '').slice(0, 40), av: sanitizeAvatar(d.av), ph: /^[0-9a-z]{1,10}$/.test(d.ph || '') ? d.ph : '', uid: String(d.uid || '').slice(0, 18), pub: cleanJwk(d.pub), pf: d.pf && typeof d.pf === 'object' ? { ts: +d.pf.ts || 0, sig: String(d.pf.sig || '').slice(0, 200) } : null };
       const cf = sanitizeServer(d.cfg);
       if (cf && cf.code === S.server.code && (!S.dirCfg || newerCfg(cf, S.dirCfg)) && (!cf.sig || cf.sig !== S.dirRejected)) {
         cfgAllowed(S.dirCfg, cf).then(ok => { if (ok && newerCfg(cf, S.dirCfg)) S.dirCfg = cf; else if (!ok) S.dirRejected = cf.sig || ''; });
@@ -1177,7 +1208,7 @@ function register(){
 
 function healMesh(){
   if (S.regConn && S.regConn.open) {
-    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, av: lightAvatar(), ph: myPh(), uid: S.uid, cfg: S.server }); } catch {}
+    try { S.regConn.send({ t: 'list', name: S.name, ch: S.ch, live: !!S.screen, game: S.game.name, av: lightAvatar(), ph: myPh(), uid: S.uid, ...proofFields(), cfg: S.server }); } catch {}
   }
   for (const [id, cc] of S.dirConns) if (Date.now() - (cc._seen || 0) > 40000) { S.dirConns.delete(id); try { cc.close(); } catch {} }
 }
@@ -1189,6 +1220,8 @@ function onPeers(d){
   S.known = new Map(d.peers.filter(p => p && p.id && p.id !== S.myId)
     .map(p => [p.id, { name: clean(p.name), ch: slug(p.ch), live: !!p.live, game: String(p.game || '').slice(0, 40), av: sanitizeAvatar(p.av), ph: typeof p.ph === 'string' ? p.ph.slice(0, 10) : undefined, uid: String(p.uid || '').slice(0, 18) }]));
   for (const [id, p] of S.known) if (p.ph && p.uid && !p.av) { const o = photos().get(p.uid); if (!o || o.h !== p.ph) fetchPhoto(id, p.uid, p.ph); }
+  for (const p of d.peers) if (p && p.pf && S.known.has(p.id) && !S.proved.has(p.id)) checkProof(p.id, p.pub, p.pf).then(u => { if (u) render(); });
+  for (const id of [...S.proved.keys()]) if (!S.known.has(id) && !S.members.has(id)) S.proved.delete(id);
   for (const [id, p] of S.known) if (p.ch === S.ch && !S.conns.has(id)) connectTo(id);
   if (S.notif.live && prev.size) for (const [id, p] of S.known) {
     const o = prev.get(id);
@@ -1463,7 +1496,7 @@ function wireConn(c){
 }
 
 const stateFields = () => ({ voice: S.inVoice, live: !!S.screen, muted: S.pttOn ? false : (S.muted || S.deaf), q: S.screen && S.screenQ ? S.screenQ.label : '', game: S.game.name });
-const helloMsg = () => ({ t: 'hello', v: APP_VERSION, name: S.name, ch: S.ch, avatar: S.avatar, uid: S.uid, pub: S.key && S.key.pub, ...stateFields() });
+const helloMsg = () => ({ t: 'hello', v: APP_VERSION, name: S.name, ch: S.ch, avatar: S.avatar, uid: S.uid, ...proofFields(), ...stateFields() });
 const lightAvatar = () => (S.avatar && S.avatar.t !== 'photo') ? S.avatar : null;
 const meMember = () => ({ name: S.name, avatar: S.avatar, v: APP_VERSION, uid: S.uid, ...stateFields() });
 
@@ -1488,8 +1521,9 @@ function onData(id, d, conn){
       if (m && m.name !== name) sys(`${m.name} agora se chama ${name}`);
       S.members.set(id, { name, v: +d.v || 0, avatar: sanitizeAvatar(d.avatar), game: String(d.game || '').slice(0, 40),
         voice: !!d.voice, live: !!d.live, muted: !!d.muted, q: String(d.q || ''), uid: m ? m.uid : '' });
-      uidOf(d.pub).then(u => {
-        const mm = S.members.get(id); if (!mm || !u || u !== d.uid) return;
+      // Da v17 em diante a prova é obrigatória; versões antigas ainda entram, mas sem etiqueta de cargo
+      Promise.all([uidOf(d.pub), checkProof(id, d.pub, d.pf)]).then(([u, pu]) => {
+        const mm = S.members.get(id); if (!mm || !u || u !== d.uid || (mm.v >= 17 && pu !== u)) return;
         mm.uid = u;
         cachePhoto(u, mm.avatar);
         if (S.server.bans.some(b => b.u === u)) { removeMember(id); return; }
@@ -1498,7 +1532,8 @@ function onData(id, d, conn){
       if (isNew && !S.histAsked) { S.histAsked = true; try { conn.send({ t: 'histreq', since: (loadHist().slice(-1)[0] || { ts: 0 }).ts - 864e5 }); } catch {} }
       if (isNew) {
         sys(`${name} entrou no canal`); beep('join');
-        if ((+d.v || 0) < APP_VERSION) sys(`${name} está com uma versão antiga do Telão. Peça para dar Ctrl+F5.`);
+        if ((+d.v || 0) < APP_VERSION) sys(`${name} está com uma versão antiga do Telão. Peça para recarregar a página.`);
+        if ((+d.v || 0) > APP_VERSION) checkVersion();
         const rw = resumeWatch.get(id); resumeWatch.delete(id);
         if (rw && d.live && Date.now() - rw < 120000) watch(id);
       }
@@ -1551,9 +1586,29 @@ function removeMember(id, bye){
   render();
 }
 
+/* ---------- Versão nova ---------- */
+let newVer = 0;
+function offerUpdate(v){
+  v = +v || 0; if (v <= APP_VERSION || v <= newVer || v > APP_VERSION + 500) return;
+  newVer = v; $('#updTxt').textContent = `Saiu uma versão nova do Telão (v${v}).`; $('#updBar').classList.remove('hidden');
+}
+// Só confia no próprio site: o aviso de um amigo apenas faz conferir de novo
+let verChecked = 0;
+async function checkVersion(){
+  if (Date.now() - verChecked < 30000) return; verChecked = Date.now();
+  try { const r = await fetch('version.json', { cache: 'no-store' }); if (r.ok) offerUpdate((await r.json()).v); } catch {}
+}
+function updateNow(){
+  if (S.screen && !confirm('Atualizar agora encerra sua transmissão. Continuar?')) return;
+  try { if (S.inVoice) sessionStorage.setItem('telao-revoice', JSON.stringify({ at: Date.now(), muted: S.muted, deaf: S.deaf })); } catch {}
+  goServer(S.server.code, S.ch);
+}
+function resumeVoice(){
+  try { const v = JSON.parse(sessionStorage.getItem('telao-revoice') || 'null'); sessionStorage.removeItem('telao-revoice'); if (v && Date.now() - v.at < 60000) joinVoice(v); } catch {}
+}
 function heartbeat(){
   broadcast({ t: 'ping' });
-  measureNet();
+  measureNet(); if (S.screen) updateEncInfo();
   if (S.typing.size) renderTyping();
   const now = Date.now();
   for (const [id, t] of S.lastSeen) if (now - t > 16000) removeMember(id);
@@ -1734,6 +1789,64 @@ function meterTick(){
 /* =========================================================
    TRANSMISSÃO DE TELA
    ========================================================= */
+const CODECS = { h264: 'H264', vp9: 'VP9', av1: 'AV1', vp8: 'VP8' };
+// Põe o codec escolhido na frente da lista; os outros continuam como reserva se alguém não suportar
+function preferCodec(sdp, codec){
+  if (!codec) return sdp;
+  return sdp.replace(/m=video [^\r\n]*[\s\S]*?(?=\r?\nm=|$)/g, sec => {
+    const pts = [...sec.matchAll(/a=rtpmap:(\d+) ([\w-]+)\//g)].filter(m => m[2].toUpperCase() === codec).map(m => m[1]);
+    if (!pts.length) return sec;
+    const mode1 = pt => new RegExp('a=fmtp:' + pt + ' [^\\r\\n]*packetization-mode=1').test(sec) ? 0 : 1;
+    pts.sort((a, b) => mode1(a) - mode1(b));
+    return sec.replace(/^(m=video \S+ \S+)((?: \d+)+)/, (_, head, list) => head + ' ' + [...pts, ...list.trim().split(' ').filter(x => !pts.includes(x))].join(' '));
+  });
+}
+// Automático: H.264 quando este PC codifica por hardware (alivia o jogo); senão, o padrão do navegador
+async function pickCodec(q){
+  if (S.codec !== 'auto') return CODECS[S.codec] || '';
+  try {
+    const i = await navigator.mediaCapabilities.encodingInfo({ type: 'webrtc', video: { contentType: 'video/h264;level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f', width: q.w, height: q.h, bitrate: q.kbps * 1000, framerate: q.fps } });
+    return i.supported && i.powerEfficient ? 'H264' : '';
+  } catch { return ''; }
+}
+// Limite total de upload dividido entre quem está assistindo
+function viewerKbps(q){
+  const n = Math.max(1, S.screenCalls.size);
+  return S.upMbps ? Math.max(300, Math.min(q.kbps, Math.floor(S.upMbps * 1000 * 0.9 / n))) : q.kbps;
+}
+async function applyBitrate(call, q){
+  const pc = call.peerConnection; if (!pc) return;
+  for (const s of pc.getSenders()) {
+    if (!s.track) continue;
+    const p = s.getParameters();
+    if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+    if (s.track.kind === 'video') {
+      p.encodings[0].maxBitrate = viewerKbps(q) * 1000;
+      p.encodings[0].maxFramerate = q.fps;
+      p.degradationPreference = 'maintain-framerate';
+    } else p.encodings[0].maxBitrate = 128000;
+    try { await s.setParameters(p); }
+    catch { try { delete p.degradationPreference; await s.setParameters(p); } catch (e) { console.warn('setParameters', e); } }
+  }
+}
+// Alguém entrou ou saiu: redistribui o upload
+let retuneT = 0;
+function retuneAll(){
+  if (!S.upMbps) return;
+  clearTimeout(retuneT);
+  retuneT = setTimeout(() => { if (S.screen) for (const c of S.screenCalls.values()) applyBitrate(c, S.screenQ || computeQ()); }, 1000);
+}
+// Mostra o codec em uso e se é a placa de vídeo ou o processador que está codificando
+async function updateEncInfo(){
+  const call = [...S.screenCalls.values()][0], pc = call && call.peerConnection; if (!pc) { S.encInfo = ''; return; }
+  try {
+    const st = await pc.getStats(), by = new Map(); let o = null;
+    st.forEach(x => { by.set(x.id, x); if (x.type === 'outbound-rtp' && x.kind === 'video') o = x; });
+    const c = o && by.get(o.codecId);
+    const info = c ? c.mimeType.replace('video/', '') + (o.powerEfficientEncoder == null ? '' : o.powerEfficientEncoder ? ' · placa de vídeo' : ' · processador') : '';
+    if (info !== S.encInfo) { S.encInfo = info; render(); }
+  } catch {}
+}
 const stereoSdp = sdp => sdp.replace(/(a=fmtp:\d+ [^\r\n]*useinbandfec=1)/g, '$1;stereo=1;sprop-stereo=1;maxaveragebitrate=128000');
 
 async function pickDisplay(q){
@@ -1763,7 +1876,8 @@ function onShareEnded(){ stopShare(); }
 async function startShare(){
   const q = computeQ();
   const st = await pickDisplay(q); if (!st) return;
-  S.screen = st; S.screenQ = q;
+  S.screen = st; S.screenQ = q; S.vcodec = await pickCodec(q);
+  if (S.screen !== st) return;
   prepDisplay(st);
   addLocalTile();
   if (!S.game.name) openGameAsk();
@@ -1820,11 +1934,12 @@ function stopShare(quiet){
 function sendScreenTo(id){
   if (!S.screen) return;
   closeScreenCall(id);
-  const call = S.peer.call(id, S.screen, { metadata: { kind: 'screen' }, sdpTransform: stereoSdp });
+  const call = S.peer.call(id, S.screen, { metadata: { kind: 'screen' }, sdpTransform: sdp => preferCodec(stereoSdp(sdp), S.vcodec) });
+  if (!call) return;
   S.screenCalls.set(id, call);
-  call.on('close', () => { if (S.screenCalls.get(id) === call) { S.screenCalls.delete(id); render(); } });
+  call.on('close', () => { if (S.screenCalls.get(id) === call) { S.screenCalls.delete(id); retuneAll(); render(); } });
   call.on('error', e => console.warn('screen', e));
-  tuneSender(call, S.screenQ || computeQ());
+  tuneSender(call, S.screenQ || computeQ()); retuneAll();
   render();
 }
 function closeScreenCall(id){
@@ -1832,7 +1947,7 @@ function closeScreenCall(id){
   if (!c) return;
   S.screenCalls.delete(id);
   try { c.close(); } catch {}
-  render();
+  retuneAll(); render();
 }
 function tuneSender(call, q){
   let tries = 0;
@@ -1844,18 +1959,7 @@ function tuneSender(call, q){
     const ok = pc.connectionState === 'connected' || ['connected', 'completed'].includes(pc.iceConnectionState);
     if (!ok) return;
     clearInterval(iv);
-    for (const s of pc.getSenders()) {
-      if (!s.track) continue;
-      const p = s.getParameters();
-      if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-      if (s.track.kind === 'video') {
-        p.encodings[0].maxBitrate = q.kbps * 1000;
-        p.encodings[0].maxFramerate = q.fps;
-        p.degradationPreference = 'maintain-framerate';
-      } else p.encodings[0].maxBitrate = 128000;
-      try { await s.setParameters(p); }
-      catch { try { delete p.degradationPreference; await s.setParameters(p); } catch (e) { console.warn('setParameters', e); } }
-    }
+    applyBitrate(call, q);
   }, 250);
 }
 
@@ -2159,7 +2263,8 @@ async function askNotifPermission(){
 /* =========================================================
    INTERFACE
    ========================================================= */
-function roleTag(uid){
+function roleTag(uid, peerId){
+  if (!isProved(peerId, uid)) return '';
   if (isOwnerUid(uid)) return ' <span class="roleTag owner" title="Dono do servidor">DONO</span>';
   if (isAdminUid(uid)) return ' <span class="roleTag" title="Admin">ADMIN</span>';
   return '';
@@ -2172,9 +2277,9 @@ function memberRow(id, m){
     me ? '' : `<span class="netSlot" data-net="${esc(id)}"></span>`,
     m.live ? (me ? '<span class="liveTag">AO VIVO</span>' : `<button class="liveTag" data-watch="${esc(id)}" title="Assistir">AO VIVO</button>`) : ''
   ].join('');
-  const old = !me && (m.v || 0) < APP_VERSION ? ' <span class="you" title="Versão antiga: peça Ctrl+F5">⚠️ versão antiga</span>' : '';
+  const old = !me && (m.v || 0) < APP_VERSION ? ' <span class="you" title="Versão antiga: peça para recarregar">⚠️ versão antiga</span>' : '';
   return `<div class="member" data-id="${esc(id)}">${avatarHtml(m.avatar, m.name)}
-    <div class="mname"><div class="n">${esc(m.name)}${me ? ' <span class="you">(você)</span>' : ''}${roleTag(m.uid)}${old}</div>${gameLine(m.game)}</div>
+    <div class="mname"><div class="n">${esc(m.name)}${me ? ' <span class="you">(você)</span>' : ''}${roleTag(m.uid, id)}${old}</div>${gameLine(m.game)}</div>
     <div class="micons">${icons}${menuBtn(m.uid, m.name)}</div></div>`;
 }
 function netIcon(id){
@@ -2216,8 +2321,8 @@ function pendingRow(id, p){
     ${avatarHtml(avFor(p.av, p.uid, p.ph), p.name)}<div class="mname"><div class="n">${esc(p.name)}</div>${gameLine(p.game)}</div>
     <div class="micons">${(S.tries.get(id) || 0) >= 3 ? '⚠️ rede' : '⏳'}</div></div>`;
 }
-function otherRow(p){
-  return `<div class="member other">${avatarHtml(avFor(p.av, p.uid, p.ph), p.name)}<div class="mname"><div class="n">${esc(p.name)}${roleTag(p.uid)}</div>${gameLine(p.game)}</div>
+function otherRow(id, p){
+  return `<div class="member other">${avatarHtml(avFor(p.av, p.uid, p.ph), p.name)}<div class="mname"><div class="n">${esc(p.name)}${roleTag(p.uid, id)}</div>${gameLine(p.game)}</div>
     <div class="micons">${p.live ? '<span class="liveTag">AO VIVO</span>' : ''}${menuBtn(p.uid, p.name)}</div></div>`;
 }
 
@@ -2248,8 +2353,8 @@ function render(){
       users += pend.map(([id, p]) => pendingRow(id, p)).join('');
       count = arr.length + pend.length;
     } else {
-      const others = [...S.known.values()].filter(p => p.ch === c.id);
-      users = others.map(otherRow).join(''); count = others.length;
+      const others = [...S.known.entries()].filter(([, p]) => p.ch === c.id);
+      users = others.map(([id, p]) => otherRow(id, p)).join(''); count = others.length;
     }
     return `<div class="chan ${active ? 'active' : ''}" data-ch="${esc(c.id)}"><span>🔊</span><span class="chname">${esc(c.name)}</span>
       ${count ? `<span class="cnt">${count}</span>` : ''}
@@ -2293,7 +2398,7 @@ function render(){
     if (m && w.tile) w.tile.querySelector('.who').textContent = m.name + (m.game ? ` · ${gameShort(m.game)}` : '') + (m.q ? ` · ${m.q}` : '');
   }
   const lt = $('#localTile');
-  if (lt) { const n = S.screenCalls.size; lt.querySelector('.who').textContent = `Sua transmissão · ${n} ${n === 1 ? 'pessoa assistindo' : 'pessoas assistindo'}`; }
+  if (lt) { const n = S.screenCalls.size; lt.querySelector('.who').textContent = `Sua transmissão · ${n} ${n === 1 ? 'pessoa assistindo' : 'pessoas assistindo'}` + (n && S.encInfo ? ' · ' + S.encInfo : ''); }
   if (!$('#settings').classList.contains('hidden')) renderVolList();
 }
 
@@ -2310,6 +2415,7 @@ function computeQ(){
 function loadPrefs(){
   Object.assign(S.qual, loadJson('telao-qual', {}) || {});
   S.micId = load('telao-mic');
+  S.codec = load('telao-codec') || 'auto'; S.upMbps = Math.max(0, +load('telao-up') || 0);
   S.sounds = load('telao-sounds') !== '0';
   S.layout = load('telao-layout') || 'grid';
   S.tileSize = +load('telao-size') || 380;
@@ -2322,6 +2428,8 @@ function loadPrefs(){
   for (const [k, r] of Object.entries(CONFIG.RES)) $('#setRes').add(new Option(r.label, k));
   $('#setKbps').add(new Option('Automático', '0'));
   for (const k of CONFIG.KBPS) $('#setKbps').add(new Option((k / 1000).toLocaleString('pt-BR') + ' Mbps', String(k)));
+  for (const m of [5, 10, 15, 20, 30, 50, 100]) $('#setUp').add(new Option(m + ' Mbps', String(m)));
+  if (![...$('#setUp').options].some(o => +o.value === S.upMbps)) S.upMbps = 0;
   $('#layoutSel').value = S.layout;
   $('#sizeRange').value = S.tileSize;
   $('#gameList').innerHTML = GAMES.map(g => `<option value="${esc(g.n)}">`).join('');
@@ -2369,6 +2477,7 @@ function openSettings(focusSel){
   $('#setSrvName').value = S.server.name;
   $('#setInvite').value = inviteLink();
   $('#setRes').value = S.qual.res; $('#setFps').value = String(S.qual.fps); $('#setKbps').value = String(S.qual.kbps || 0);
+  $('#setUp').value = String(S.upMbps); $('#setCodec').value = S.codec;
   $('#setSounds').checked = S.sounds;
   $('#setTheme').value = S.theme;
   $('#setAccent').value = S.accent || (getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#14b8a6');
@@ -2426,6 +2535,7 @@ function setAvatar(av){
 function updateQInfo(){
   const q = computeQ();
   $('#qInfo').textContent = `Cada pessoa assistindo consome cerca de ${(q.kbps / 1000).toLocaleString('pt-BR')} Mbps do seu upload.` +
+    (S.upMbps ? ` Com o limite, seus ${S.upMbps} Mbps são divididos entre quem assiste (a qualidade cai conforme entra gente).` : '') +
     (S.screen ? ' Mudanças valem na hora, mesmo ao vivo.' : '');
 }
 async function applyQual(){
@@ -2526,6 +2636,8 @@ function wireUi(){
   $('#shareBtn').onclick = () => S.screen ? stopShare() : startShare();
   $('#switchBtn').onclick = switchSource;
   $('#leaveBtn').onclick = leave;
+  $('#updNow').onclick = updateNow;
+  $('#updLater').onclick = () => $('#updBar').classList.add('hidden');
   // barra de ferramentas
   $('#qualBtn').onclick = () => openSettings('#setRes');
   $('#settingsBtn').onclick = () => openSettings();
@@ -2580,6 +2692,13 @@ function wireUi(){
   $('#setAccent').oninput = () => { S.accent = safeColor($('#setAccent').value); store('telao-accent', S.accent); applyTheme(); };
   $('#resetAccent').onclick = () => { S.accent = ''; store('telao-accent', ''); applyTheme(); $('#setAccent').value = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); };
   ['#setRes', '#setFps', '#setKbps'].forEach(k => $(k).onchange = applyQual);
+  $('#setUp').onchange = () => { S.upMbps = +$('#setUp').value; store('telao-up', S.upMbps); updateQInfo(); if (S.screen) for (const c of S.screenCalls.values()) applyBitrate(c, S.screenQ || computeQ()); };
+  $('#setCodec').onchange = async () => {
+    S.codec = $('#setCodec').value; store('telao-codec', S.codec);
+    if (!S.screen) return;
+    S.vcodec = await pickCodec(S.screenQ || computeQ());
+    for (const id of [...S.screenCalls.keys()]) sendScreenTo(id);   // religa quem está assistindo no codec novo
+  };
   $('#setMic').onchange = () => { S.micId = $('#setMic').value; store('telao-mic', S.micId); replaceMic(); };
   $('#exportData').onclick = () => {
     const blob = new Blob([JSON.stringify(collectData(), null, 1)], { type: 'application/json' });

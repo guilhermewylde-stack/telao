@@ -21,4 +21,5 @@ Transmissão de tela de jogos, voz e chat para o grupo de amigos, direto no nave
 ## Dicas
 - Use fone de ouvido para não dar eco.
 - Cada pessoa assistindo usa parte do seu upload; se travar, baixe a qualidade em ⚙️ › Transmissão.
-- Depois de uma atualização, todos devem dar **Ctrl+F5**. A versão aparece ao lado de “Conectado”.
+- Quando sair uma versão nova, aparece o botão **Atualizar agora** no topo (você volta para o mesmo canal e para a voz).
+- Sua internet não aguenta muita gente assistindo? Em ⚙️ › Transmissão, defina o **Limite total do seu upload**.

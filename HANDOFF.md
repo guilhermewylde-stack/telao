@@ -1,12 +1,12 @@
-# Telão — Handoff (atualizado em 18/12/2026, v12)
+# Telão — Handoff (atualizado em 22/12/2026)
 
 Documento para retomar o projeto em qualquer sessão nova. Leia inteiro antes de mexer.
 
 ## O que é
 App web estilo Discord para um grupo de amigos: servidores com canais, transmissão de tela de jogos (com áudio), voz e chat de texto. Roda no navegador (Chrome/Edge no PC), sem backend próprio.
 
-- **Site:** https://guilhermewylde-stack.github.io/telao/
-- **Repositório:** github.com/guilhermewylde-stack/telao (público; publicar = push na `main`, o GitHub Pages atualiza em 1 a 2 min)
+- **Site:** https://meutelao.vercel.app/ (o endereço antigo, guilhermewylde-stack.github.io/telao, só redireciona)
+- **Repositório:** github.com/guilhermewylde-stack/telao (público; publicar = push na `main`, a Vercel publica sozinha em 1 a 2 min)
 - **Cópia local:** `D:\Nova pasta\Telao` no PC do Guilherme (manter em dia junto com o repo)
 - **Dono:** Guilherme (conta GitHub `guilhermewylde-stack`). Prefere tutorial completo de uma vez e respostas em português.
 
@@ -25,7 +25,7 @@ App web estilo Discord para um grupo de amigos: servidores com canais, transmiss
 Fora do repo: `D:\Nova pasta\Diagnostico Rede\Diagnostico-Rede.bat` (diagnóstico de rede para Windows; híbrido .bat + PowerShell; só lê, não altera nada; se o WoW estiver logado, detecta o servidor do jogo sozinho).
 
 ## Arquitetura
-- **WebRTC P2P em malha** via **PeerJS 1.5.4** (CDN jsdelivr). Sinalização no servidor público gratuito `0.peerjs.com`.
+- **WebRTC P2P em malha** via **PeerJS 1.5.4** (arquivo em `lib/`). Sinalização no servidor público gratuito `0.peerjs.com`.
 - **STUN** do Google + **TURN** Open Relay/Metered (conta do Guilherme, app `meutelao`, chave em `CONFIG.TURN_CREDENTIALS_URL`, plano **Free 20 GB/mês**). Painel: dashboard.metered.ca. O TURN é necessário para pelo menos um amigo que está atrás de **CGNAT** da operadora.
 - **Porteiro (diretório):** por servidor existe um peer com ID fixo `telao-v7-srv-<código>`. O primeiro que entra assume; se ele sair, outro assume sozinho. Cada membro manda `list` a cada 5 s (nome, canal, ao vivo, jogo, configuração do servidor) e recebe `peers` (todos do servidor + configuração mais nova). Quem some há mais de 30 a 40 s sai da lista.
 - **Malha por canal:** cada um conecta (DataConnection) só com quem está no **mesmo canal**. Voz = chamadas de áudio entre todos do canal. Transmissão = sob demanda (o espectador pede `watch`, quem transmite liga com o vídeo).
@@ -65,11 +65,11 @@ Fora do repo: `D:\Nova pasta\Diagnostico Rede\Diagnostico-Rede.bat` (diagnóstic
 - **Notificações do Windows** (Notification API, só quando o Telão está em segundo plano): entrou na voz do meu canal, começou a transmitir (qualquer canal, via porteiro), menção, e opcionalmente toda mensagem. Preferências em `telao-notif`.
 
 ## Regras ao alterar
-1. **Sempre aumentar `APP_VERSION`** a cada publicação e avisar a turma para dar **Ctrl+F5 juntos**.
+1. **Sempre aumentar `APP_VERSION` no `index.html` e o número em `version.json`** (o mesmo) a cada publicação. Quem estiver com o Telão aberto recebe o botão “Atualizar agora”.
 2. Mudou o protocolo de forma incompatível? Troque também `CONFIG.ID_PREFIX` (ex.: `telao-v8-`), senão versões diferentes se misturam.
 3. Manter tudo em um `index.html` (sem build). Sem dependências além do PeerJS.
 4. Publicar: commit e push na `main` do repo; atualizar a cópia em `D:\Nova pasta\Telao`.
-5. Não colocar outras chaves/segredos no repo (ele é público). A chave do TURN gratuito está lá conscientemente.
+5. Não colocar outras chaves/segredos no repo (ele é público). A chave do TURN gratuito ainda está lá como reserva; ver “Esconder a chave do TURN” na v17.
 
 ## Como testar sem os amigos
 Servidor PeerJS local + Chrome headless com três perfis (contextos) separados:
@@ -119,3 +119,16 @@ Servir uma cópia do `index.html` com `peerjs.min.js` local e `PEER_OPTIONS` apo
 - **Interface**: `setHtml()` só mexe no DOM quando o conteúdo muda; as barrinhas de rede são atualizadas à parte (`updateNet`).
 - PeerJS passou a ser servido do próprio site (`lib/`).
 - **Testes**: `cd tests && npm install && npx playwright install chromium && npm test`.
+
+## v17 — Vídeo mais leve, upload, TURN e atualização
+- **Codec** (`S.codec`): em "Automático", `pickCodec()` pergunta ao navegador (`mediaCapabilities`) se H.264 é acelerado por hardware; se for, `preferCodec()` o põe na frente do SDP. Senão fica o padrão (VP8). O nome do bloco "Sua transmissão" mostra o codec e se é placa de vídeo ou processador.
+- **Limite total de upload** (`S.upMbps`): `viewerKbps()` divide 90% do valor entre os espectadores e `retuneAll()` redistribui quando alguém entra ou sai.
+- **Versão nova**: `version.json` é conferido ao entrar, a cada 15 min e quando aparece alguém com versão maior. "Atualizar agora" recarrega e volta para a voz (`telao-revoice`).
+- **Prova de identidade** (`pf`): cada um assina o próprio id de conexão; vai no `hello` e no `list`. Sem prova válida não aparece etiqueta DONO/ADMIN, e da v17 em diante o `uid` é recusado. Limitação: banido ainda volta limpando o navegador.
+
+### Esconder a chave do TURN (passo manual, uma vez)
+1. Na Vercel: projeto `meutelao` › Settings › Environment Variables › criar `METERED_API_KEY` com a chave da Metered. Fazer um novo deploy.
+2. Conferir: no site, a versão no topo deve mostrar "TURN" e, no F12 › Rede, `api/turn` deve responder 200.
+3. Em dashboard.metered.ca, gerar uma chave nova, trocar o valor na Vercel, fazer novo deploy e só então apagar a chave antiga (ela é pública e está no histórico do Git).
+4. Esvaziar `CONFIG.TURN_CREDENTIALS_URL` no `index.html`.
+Até isso ser feito, `api/turn` responde 503 e o app usa o endereço direto, como antes.
