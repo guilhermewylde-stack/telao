@@ -10,7 +10,6 @@ function localIndex(peerPort) {
   return fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
     .replace(/debug: 1,/, `debug: 0, host: '127.0.0.1', port: ${peerPort}, path: '/', secure: false,`)
     .replace(/iceServers: \[.*?\] \}/s, 'iceServers: [] }')
-    .replace(/TURN_CREDENTIALS_URL: '[^']*'/, "TURN_CREDENTIALS_URL: ''")
     .replace(/TURN_API: '[^']*'/, "TURN_API: ''")
     .replace(/<link[^>]*fonts\.g[^>]*>/g, '');
 }

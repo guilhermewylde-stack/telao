@@ -569,16 +569,14 @@
 /* =========================================================
    CONFIGURAÇÃO
    ========================================================= */
-const APP_VERSION = 19;   // aumente a cada atualização publicada
+const APP_VERSION = 20;   // aumente a cada atualização publicada
 const CONFIG = {
   APP_NAME: 'Telão',
   ID_PREFIX: 'telao-v7-',
   // Endereço oficial novo. Quando preenchido, quem abrir o endereço antigo (github.io) é levado para cá com os dados.
   NEW_HOME: 'https://meutelao.vercel.app/',
-  // TURN gratuito (Open Relay / Metered). Primeiro tenta a função da Vercel (api/turn.js, chave escondida);
-  // o endereço direto abaixo é só reserva: apague-o depois de cadastrar METERED_API_KEY na Vercel e trocar a chave.
+  // TURN gratuito (Open Relay / Metered), pela função da Vercel (api/turn.js). A chave fica só lá, em METERED_API_KEY.
   TURN_API: 'api/turn',
-  TURN_CREDENTIALS_URL: 'https://meutelao.metered.live/api/v1/turn/credentials?apiKey=fb0a5c19b3de810b25b8c7803ccb1b51a0a8',
   PEER_OPTIONS: {
     debug: 1,
     config: { iceServers: [ { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' } ] }
@@ -1114,7 +1112,7 @@ function goServer(code, ch){
 }
 
 async function loadTurn(){
-  for (const url of [CONFIG.TURN_API, CONFIG.TURN_CREDENTIALS_URL]) {
+  for (const url of [CONFIG.TURN_API, CONFIG.TURN_API]) {   // segunda tentativa se a primeira falhar
     if (!url) continue;
     try {
       const ctl = new AbortController(); setTimeout(() => ctl.abort(), 4000);
